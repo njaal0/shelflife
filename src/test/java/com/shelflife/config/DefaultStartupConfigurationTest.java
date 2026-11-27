@@ -16,11 +16,11 @@ class DefaultStartupConfigurationTest {
                 .properties(
                         "spring.main.web-application-type=none",
                         "firebase.auth.enabled=true",
-                        "app.users.email-index-initializer.enabled=false",
                         "app.cors.allowed-origins=",
                         "spring.autoconfigure.exclude="
-                                + "org.springframework.boot.autoconfigure.mongo.MongoAutoConfiguration,"
-                                + "org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration"
+                                + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
+                                + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
+                                + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration"
                 )
                 .run()) {
             fail("Expected startup to fail when app.cors.allowed-origins is unset outside local profile");

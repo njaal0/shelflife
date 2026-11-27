@@ -4,7 +4,7 @@ import com.shelflife.model.ReadingTest;
 import com.shelflife.model.ReadingTestStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;
 import java.util.List;
@@ -13,7 +13,7 @@ import java.util.Optional;
 /**
  * Persists and retrieves user-scoped reading tests.
  */
-public interface ReadingTestRepository extends MongoRepository<ReadingTest, String> {
+public interface ReadingTestRepository extends JpaRepository<ReadingTest, String> {
 
     List<ReadingTest> findByStatusIn(Collection<ReadingTestStatus> statuses);
 

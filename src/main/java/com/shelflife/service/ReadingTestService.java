@@ -8,9 +8,10 @@ import com.shelflife.model.ReadingTest;
 import com.shelflife.model.ReadingTestStatus;
 import com.shelflife.repository.ReadingTestRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
@@ -77,7 +78,7 @@ public class ReadingTestService {
 
         try {
             return toResponse(readingTestRepository.save(test));
-        } catch (DuplicateKeyException ignored) {
+        } catch (DataIntegrityViolationException ignored) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ACTIVE_TEST_EXISTS_MESSAGE);
         }
     }
@@ -279,6 +280,7 @@ public class ReadingTestService {
      *
      * @param userId authenticated user id
      */
+    @Transactional
     public void deleteTestsForUser(String userId) {
         readingTestRepository.deleteByUserId(userId);
     }
@@ -394,7 +396,7 @@ public class ReadingTestService {
                     .estimatedHours(plan.getEstimatedHours())
                     .estimatedDays(plan.getEstimatedDays())
                     .estimatedDaysAtDailyReading(plan.getEstimatedDaysAtDailyReading())
-                    // Null-safe: pre-Phase-4 MongoDB documents have no isPageCountEstimate field
+                    // Null-safe: pre-Phase-4 rows have no isPageCountEstimate value
                     .isPageCountEstimate(Boolean.TRUE.equals(plan.getIsPageCountEstimate()))
                     .build())
                 .toList())

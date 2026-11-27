@@ -3,12 +3,12 @@ package com.shelflife.repository;
 import com.shelflife.model.BookEntry;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface BookEntryRepository extends MongoRepository<BookEntry, String> {
+public interface BookEntryRepository extends JpaRepository<BookEntry, String> {
     List<BookEntry> findByUserId(String userId);
 
     Page<BookEntry> findByUserId(String userId, Pageable pageable);

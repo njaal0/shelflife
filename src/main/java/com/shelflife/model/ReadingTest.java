@@ -1,13 +1,23 @@
 package com.shelflife.model;
 
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.CompoundIndex;
-import org.springframework.data.mongodb.core.index.CompoundIndexes;
-import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,22 +29,28 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Document(collection = "reading_tests")
-@CompoundIndexes({
-        @CompoundIndex(name = "rt_user_created_idx", def = "{'userId': 1, 'createdAt': -1}"),
-    @CompoundIndex(name = "rt_user_status_created_idx", def = "{'userId': 1, 'status': 1, 'createdAt': -1}")
-})
+@Entity
+@Table(name = "reading_tests")
 public class ReadingTest {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
     private String userId;
+    @Enumerated(EnumType.STRING)
     private ReadingTestStatus status;
     private String promptText;
     private Integer promptWordCount;
     private Integer sampleReadSeconds;
     private Double wordsPerMinute;
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "reading_test_selected_books", joinColumns = @JoinColumn(name = "reading_test_id"))
+    @OrderColumn(name = "idx")
+    @Column(name = "book_entry_id")
     private List<String> selectedBookEntryIds;
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "reading_test_book_plans", joinColumns = @JoinColumn(name = "reading_test_id"))
+    @OrderColumn(name = "idx")
     private List<BookPlanSnapshot> bookPlans;
     private Double totalEstimatedHours;
     private Double totalEstimatedDays;
@@ -52,6 +68,7 @@ public class ReadingTest {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @Embeddable
     public static class BookPlanSnapshot {
         private String bookEntryId;
         private String title;

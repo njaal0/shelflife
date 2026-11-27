@@ -6,7 +6,7 @@ ShelfLife is a Spring Boot backend for a personal bookshelf and reading planner 
 
 - **Java 17**
 - **Spring Boot 3.x**
-- **MongoDB Atlas** via Spring Data MongoDB
+- **PostgreSQL** via Spring Data JPA, with Flyway migrations
 - **Spring Security** with Firebase JWT filter scaffold
 - **Google Books API** integration
 - **Maven** build
@@ -208,7 +208,9 @@ The following environment variables must be explicitly set outside the `local` p
 
 | Variable                            | Description                                                           | Example                           |
 |-------------------------------------|-----------------------------------------------------------------------|-----------------------------------|
-| `MONGODB_URI`                       | MongoDB Atlas connection string (required)                            | `mongodb+srv://user:pwd@cluster.mongodb.net/shelflife?...` |
+| `DATABASE_URL`                      | PostgreSQL JDBC connection string (required)                          | `jdbc:postgresql://db.example.com:5432/shelflife` |
+| `DATABASE_USERNAME`                 | PostgreSQL username (required)                                        | `shelflife`                       |
+| `DATABASE_PASSWORD`                 | PostgreSQL password (required)                                        | `***`                             |
 | `FIREBASE_AUTH_ENABLED`             | Enable Firebase token validation (must be `true`)                     | `true`                            |
 | `FIREBASE_PROJECT_ID`               | Firebase project identifier (required)                                | `shelflife-968cf`                 |
 | `FIREBASE_SERVICE_ACCOUNT_PATH`     | Path to Firebase service account JSON file (required)                 | `file:/etc/secrets/firebase-sa.json` |
@@ -262,7 +264,7 @@ The application validates configuration at startup and fails fast if issues are 
 | Mixed `local` + non-local profiles | `The local profile must not be combined with non-local profiles` |
 
 **Pre-deployment checklist:**
-- [ ] `MONGODB_URI` set to production MongoDB Atlas cluster
+- [ ] `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` set to a production PostgreSQL instance
 - [ ] `FIREBASE_AUTH_ENABLED=true`
 - [ ] `FIREBASE_PROJECT_ID` matches Firebase console project
 - [ ] `FIREBASE_SERVICE_ACCOUNT_PATH` points to service account JSON (not committed to repo)
@@ -276,9 +278,9 @@ The application validates configuration at startup and fails fast if issues are 
 ```text
 src/main/java/com/shelflife/
 ├── config/
-│   ├── ReadingTestIndexInitializer.java
-│   ├── SecurityConfig.java
-│   └── UserEmailIndexInitializer.java
+│   ├── FirebaseConfig.java
+│   ├── ProductionConfigurationValidator.java
+│   └── SecurityConfig.java
 ├── filter/
 │   └── FirebaseAuthFilter.java
 ├── controller/
@@ -321,7 +323,7 @@ src/main/java/com/shelflife/
 
 - Java 17+
 - Maven 3.8+
-- MongoDB (local instance or MongoDB Atlas connection string)
+- PostgreSQL (local instance or a hosted connection string)
 
 ### Quickstart
 
@@ -330,14 +332,22 @@ src/main/java/com/shelflife/
    cd shelflife
    ```
 
-2. **Ensure MongoDB is running** (local instance or configure `MONGODB_URI`):
+2. **Ensure PostgreSQL is running** and the `shelflife` database/role exist (or configure `DATABASE_URL`/`DATABASE_USERNAME`/`DATABASE_PASSWORD`):
    ```bash
    # If using Docker:
-   docker run -d -p 27017:27017 mongo:latest
-   
-   # Or MongoDB Atlas:
-   export MONGODB_URI="mongodb+srv://username:password@cluster.mongodb.net/shelflife?..."
+   docker run -d -p 5432:5432 -e POSTGRES_DB=shelflife -e POSTGRES_USER=shelflife -e POSTGRES_PASSWORD=shelflife postgres:16
+
+   # Or Homebrew:
+   brew install postgresql@16 && brew services start postgresql@16
+   createuser shelflife --pwprompt
+   createdb shelflife -O shelflife
+
+   # Or a hosted instance:
+   export DATABASE_URL="jdbc:postgresql://host:5432/shelflife"
+   export DATABASE_USERNAME="shelflife"
+   export DATABASE_PASSWORD="..."
    ```
+   Flyway applies the schema migrations in `src/main/resources/db/migration` automatically on startup — no manual schema setup needed beyond creating the empty database.
 
 3. **Start with the local profile** to bypass Firebase authentication:
    ```bash
@@ -376,7 +386,9 @@ When running in local mode, use any string as a bearer token to create test user
 
 | Variable                  | Default                         | Description                                               |
 |---------------------------|---------------------------------|-----------------------------------------------------------|
-| `MONGODB_URI`             | `mongodb://localhost:27017/shelflife` | MongoDB connection string (or MongoDB Atlas)    |
+| `DATABASE_URL`            | `jdbc:postgresql://localhost:5432/shelflife` | PostgreSQL JDBC connection string |
+| `DATABASE_USERNAME`       | `shelflife`                      | PostgreSQL username                                        |
+| `DATABASE_PASSWORD`       | `shelflife`                      | PostgreSQL password                                        |
 | `GOOGLE_BOOKS_API_KEY`    | _(empty — unauthenticated mode)_ | Google Books API key for higher API quota (optional)    |
 
 **Note:** In local mode, `GOOGLE_BOOKS_API_KEY` is optional. Without it, the backend uses unauthenticated Google Books API calls (lower quota). For development with many search requests, obtain a free API key from [Google Cloud Console](https://console.cloud.google.com/).
@@ -417,15 +429,20 @@ mvn test jacoco:report
 mvn spring-boot:run -Dspring-boot.run.profiles=local -Dspring-boot.run.arguments="--server.port=8888"
 ```
 
-**MongoDB connection refused:**
+**PostgreSQL connection refused:**
 ```bash
-# Verify MongoDB is running
-# If local: check docker container or mongod process
-# If Atlas: verify MONGODB_URI connection string
+# Verify PostgreSQL is running
+# If local via Homebrew: brew services list
+# If Docker: check the container is up
+# If hosted: verify DATABASE_URL/DATABASE_USERNAME/DATABASE_PASSWORD
 
 # Test connection
-mongo "mongodb://localhost:27017/shelflife"
+psql "postgresql://shelflife:shelflife@localhost:5432/shelflife" -c "\dt"
 ```
+
+**Flyway migration checksum/validation errors:**
+- Never hand-edit an already-applied migration file under `src/main/resources/db/migration` — add a new `V{n}__description.sql` file instead
+- On a throwaway local database, you can drop and recreate it to let Flyway re-apply from scratch
 
 **Firebase service account file not found:**
 - Only relevant in production; local mode bypasses Firebase

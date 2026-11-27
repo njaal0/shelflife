@@ -12,7 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -82,7 +82,7 @@ class ReadingTestServiceTest {
     void startTest_shouldRejectWhenConcurrentInsertHitsUniqueIndex() {
         when(readingTestRepository.existsByUserIdAndStatusIn(any(), any())).thenReturn(false);
         when(readingTestRepository.save(any(ReadingTest.class)))
-                .thenThrow(new DuplicateKeyException("duplicate key"));
+                .thenThrow(new DataIntegrityViolationException("duplicate key"));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> readingTestService.startTest("user-1"));

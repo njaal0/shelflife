@@ -1,12 +1,13 @@
 package com.shelflife.model;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.index.Indexed;
-import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
 
@@ -14,13 +15,18 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Document(collection = "users")
+@Entity
+@Table(name = "users")
 public class User {
 
+    /**
+     * Not database-generated — set by the caller to the authenticated principal's id
+     * (the Firebase UID, or the raw bearer token value under the local profile).
+     */
     @Id
     private String id;
     private String email;
-    @Indexed(unique = true, sparse = true)
+    @Column(name = "email_normalized")
     private String emailNormalized;
     private String displayName;
     private LocalDateTime createdAt;

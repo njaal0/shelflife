@@ -10,6 +10,7 @@ import com.shelflife.repository.ReadingTestRepository;
 import com.shelflife.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Locale;
@@ -119,6 +120,7 @@ public class UserService {
      *
      * @param userId authenticated principal identifier
      */
+    @Transactional
     public void deleteAccount(String userId) {
         User user = getUserEntity(userId);
         readingTestRepository.deleteByUserId(userId);
