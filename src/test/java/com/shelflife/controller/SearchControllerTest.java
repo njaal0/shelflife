@@ -1,6 +1,8 @@
 package com.shelflife.controller;
 
+import com.shelflife.dto.BookRatingSummaryResponse;
 import com.shelflife.dto.BookSearchResult;
+import com.shelflife.service.BookService;
 import com.shelflife.service.GoogleBooksService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -22,6 +25,9 @@ class SearchControllerTest {
 
     @Mock
     private GoogleBooksService googleBooksService;
+
+    @Mock
+    private BookService bookService;
 
     @InjectMocks
     private SearchController searchController;
@@ -74,5 +80,21 @@ class SearchControllerTest {
         assertEquals(expected, actual);
         verify(googleBooksService).searchBooks("Clean Code", "Martin", null, "2008", null);
         verifyNoMoreInteractions(googleBooksService);
+    }
+
+    @Test
+    void getRatingSummary_shouldDelegateToBookService() {
+        BookRatingSummaryResponse expected = BookRatingSummaryResponse.builder()
+                .googleBookId("book-1")
+                .averageRating(4.3)
+                .ratingCount(3)
+                .distribution(Map.of(1, 0L, 2, 0L, 3, 0L, 4, 2L, 5, 1L))
+                .build();
+        when(bookService.getRatingSummary("book-1")).thenReturn(expected);
+
+        BookRatingSummaryResponse actual = searchController.getRatingSummary("book-1");
+
+        assertEquals(expected, actual);
+        verify(bookService).getRatingSummary("book-1");
     }
 }

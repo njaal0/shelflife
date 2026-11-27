@@ -616,6 +616,73 @@ button:not([class]) {
   opacity: 0.75;
 }
 
+.my-rating {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+}
+
+/* ---------- Community rating summary ---------- */
+.rating-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.rating-summary-empty {
+  font-style: italic;
+}
+
+.rating-summary-header {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--amber);
+  font-size: 0.88rem;
+}
+
+.rating-summary-header strong {
+  color: var(--fg);
+}
+
+.rating-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.rating-bar-row {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr 1.4rem;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.rating-bar-track {
+  height: 5px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.rating-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--amber);
+  border-radius: 3px;
+}
+
+.rating-bar-count {
+  text-align: right;
+}
+
 /* ---------- Checkbox list (reading test book picker) ---------- */
 .chip-list {
   display: flex;

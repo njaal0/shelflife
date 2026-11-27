@@ -6,9 +6,8 @@ interface StarRatingProps {
   size?: number
 }
 
-// ShelfLife rates out of 6, not the usual 5 — matches the backend's 1-6 scale.
 export function StarRating({ value, onChange, size = 16 }: StarRatingProps) {
-  const stars = [1, 2, 3, 4, 5, 6]
+  const stars = [1, 2, 3, 4, 5]
 
   return (
     <span className={`star-rating${onChange ? ' star-rating-interactive' : ''}`}>

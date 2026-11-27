@@ -90,6 +90,14 @@ export interface BookSearchResult {
   publishedDate: string | null
 }
 
+export interface BookRatingSummary {
+  googleBookId: string
+  averageRating: number | null
+  ratingCount: number
+  // Java serializes Map<Integer, Long> keys as strings: "1".."5".
+  distribution: Record<string, number>
+}
+
 export interface PagedResponse<T> {
   content: T[]
   page: number

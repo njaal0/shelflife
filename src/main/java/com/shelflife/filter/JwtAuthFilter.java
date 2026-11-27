@@ -33,6 +33,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private static final String AUTHORIZATION_HEADER = "Authorization";
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String PUBLIC_SEARCH_PATH = "/api/books/search";
+    private static final String BOOKS_PATH_PREFIX = "/api/books/";
+    private static final String RATINGS_PATH_SUFFIX = "/ratings";
     private static final String AUTH_PATH_PREFIX = "/api/auth/";
 
     private final JwtService jwtService;
@@ -101,10 +103,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             return false;
         }
 
-        return !(
-                "GET".equalsIgnoreCase(request.getMethod())
-                        && PUBLIC_SEARCH_PATH.equals(path)
-        );
+        if ("GET".equalsIgnoreCase(request.getMethod())) {
+            if (PUBLIC_SEARCH_PATH.equals(path)) {
+                return false;
+            }
+            if (path.startsWith(BOOKS_PATH_PREFIX) && path.endsWith(RATINGS_PATH_SUFFIX)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private void rejectUnauthorized(HttpServletResponse response, String message) throws IOException {

@@ -46,6 +46,15 @@ public interface BookEntryRepository extends JpaRepository<BookEntry, String> {
 
     Optional<BookEntry> findByIdAndUserId(String id, String userId);
 
+    /**
+     * Finds every rated entry across all users for a given Google Books volume,
+     * used to compute the community rating summary.
+     *
+     * @param googleBookId Google Books volume identifier
+     * @return rated entries from any user who has saved this book
+     */
+    List<BookEntry> findByGoogleBookIdAndRatingIsNotNull(String googleBookId);
+
     long deleteByUserId(String userId);
 
     long countByUserId(String userId);

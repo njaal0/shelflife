@@ -3,6 +3,7 @@ import * as booksApi from '../api/books'
 import { ApiError } from '../api/client'
 import { EmptyState, Spinner } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
+import { RatingSummary } from '../components/RatingSummary'
 import type { BookSearchResult } from '../api/types'
 
 export function SearchPage() {
@@ -87,6 +88,7 @@ export function SearchPage() {
                 <h3>{result.title}</h3>
                 {result.authors && <p className="muted">{result.authors.join(', ')}</p>}
                 {result.publisher && <p className="muted">{result.publisher}</p>}
+                <RatingSummary googleBookId={result.googleBookId} />
                 <button className="btn btn-sm" onClick={() => handleAdd(result)} disabled={added}>
                   {added ? (
                     <>

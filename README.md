@@ -33,6 +33,7 @@ ShelfLife is a Spring Boot backend for a personal bookshelf and reading planner 
 | `POST` | `/api/auth/refresh` | Exchange a refresh token for a new token pair (rotates the refresh token) |
 | `POST` | `/api/auth/logout` | Revoke a refresh token |
 | `GET` | `/api/books/search` | Public Google Books search (query params: `title`, `author`, `publisher`, `year`, `isbn`) |
+| `GET` | `/api/books/{googleBookId}/ratings` | Public community rating summary (average, count, 1-5 distribution) for a book |
 | `GET` | `/api/shelves` | Get all books for authenticated user |
 | `GET` | `/api/shelves/{shelf}` | Get books for a specific shelf |
 | `POST` | `/api/books` | Save a book to a shelf |
@@ -116,7 +117,7 @@ Your frontend should:
 - `PUT /api/books/{id}` (update) is a partial update endpoint:
    - all request fields are optional
    - supported mutable fields: `isbn`, `shelf`, `rating`, `notes`, `startedAt`, `finishedAt`
-- `rating` must be between `1` and `6` when provided.
+- `rating` must be between `1` and `5` when provided (standard star scale).
 
 ### Error Codes
 
@@ -126,7 +127,7 @@ All API error responses include a `code` field indicating the error type for det
 - `VALIDATION_ERROR` – Request body validation failed (e.g., required field missing, invalid format)
 - `INVALID_PAGINATION_PARAMS` – Page or size parameter out of valid range (page >= 0, 0 < size <= 100)
 - `INVALID_SHELF` – Shelf name not in [`reading`, `finished`, `want-to-read`]
-- `INVALID_RATING` – Rating not in range 1–6
+- `INVALID_RATING` – Rating not in range 1–5
 - `INVALID_ISBN` – ISBN format invalid or normalization failed
 - `INVALID_DATE_RANGE` – Date range filter invalid (e.g., `from` after `to`)
 

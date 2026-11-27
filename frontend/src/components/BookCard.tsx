@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { BookResponse, BookUpdateRequest, Shelf } from '../api/types'
 import { Icon } from './Icon'
+import { RatingSummary } from './RatingSummary'
 import { StarRating } from './StarRating'
 
 const SHELVES: Shelf[] = ['want-to-read', 'reading', 'finished']
@@ -48,7 +49,13 @@ export function BookCard({ book, onUpdate, onDelete }: BookCardProps) {
         {!editing ? (
           <>
             <span className="badge">{SHELF_LABELS[book.shelf]}</span>
-            {book.rating ? <StarRating value={book.rating} size={13} /> : null}
+            {book.rating ? (
+              <div className="my-rating">
+                <span className="muted">You rated</span>
+                <StarRating value={book.rating} size={13} />
+              </div>
+            ) : null}
+            <RatingSummary googleBookId={book.googleBookId} />
             {book.notes && <p className="muted">{book.notes}</p>}
             <div className="book-actions">
               <button className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>

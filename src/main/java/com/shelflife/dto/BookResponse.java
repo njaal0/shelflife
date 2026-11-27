@@ -44,7 +44,7 @@ public class BookResponse {
     @Schema(description = "Reading shelf the book belongs to.", allowableValues = {"reading", "finished", "want-to-read"})
     private String shelf;
 
-    @Schema(description = "User rating between 1 and 6.", minimum = "1", maximum = "6")
+    @Schema(description = "User rating between 1 and 5 (standard star scale).", minimum = "1", maximum = "5")
     private Integer rating;
 
     @Schema(description = "User notes about the book.")

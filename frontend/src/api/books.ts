@@ -1,6 +1,7 @@
 import { apiFetch } from './client'
 import type {
   BookCreateRequest,
+  BookRatingSummary,
   BookResponse,
   BookSearchResult,
   BookUpdateRequest,
@@ -44,4 +45,8 @@ export function searchBooks(query: {
     if (value) params.set(key, value)
   }
   return apiFetch(`/api/books/search?${params.toString()}`, { auth: false })
+}
+
+export function getRatingSummary(googleBookId: string): Promise<BookRatingSummary> {
+  return apiFetch(`/api/books/${googleBookId}/ratings`, { auth: false })
 }

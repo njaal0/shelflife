@@ -1,6 +1,7 @@
 package com.shelflife.service;
 
 import com.shelflife.dto.BookCreateRequest;
+import com.shelflife.dto.BookRatingSummaryResponse;
 import com.shelflife.dto.BookResponse;
 import com.shelflife.dto.BookUpdateRequest;
 import com.shelflife.dto.PagedResponse;
@@ -15,7 +16,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.Set;
 
@@ -74,6 +77,44 @@ public class BookService {
         BookEntry entry = bookEntryRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Book entry not found"));
         return toResponse(entry);
+    }
+
+    /**
+     * Returns the community rating summary for a book — the average, count, and
+     * 1-5 distribution of ratings across every user who has saved it.
+     *
+     * @param googleBookId Google Books volume identifier
+     * @return rating summary; {@code averageRating} is null and {@code ratingCount} is 0
+     *         when nobody has rated this book yet
+     */
+    public BookRatingSummaryResponse getRatingSummary(String googleBookId) {
+        if (googleBookId == null || googleBookId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "googleBookId is required");
+        }
+
+        List<Integer> ratings = bookEntryRepository.findByGoogleBookIdAndRatingIsNotNull(googleBookId)
+                .stream()
+                .map(BookEntry::getRating)
+                .toList();
+
+        Map<Integer, Long> distribution = new LinkedHashMap<>();
+        for (int star = 1; star <= 5; star++) {
+            distribution.put(star, 0L);
+        }
+        for (Integer rating : ratings) {
+            distribution.merge(rating, 1L, Long::sum);
+        }
+
+        Double average = ratings.isEmpty()
+                ? null
+                : roundToOneDecimal(ratings.stream().mapToInt(Integer::intValue).average().orElse(0));
+
+        return BookRatingSummaryResponse.builder()
+                .googleBookId(googleBookId)
+                .averageRating(average)
+                .ratingCount(ratings.size())
+                .distribution(distribution)
+                .build();
     }
 
     /**
@@ -212,8 +253,8 @@ public class BookService {
     }
 
     private void validateRating(Integer rating) {
-        if (rating != null && (rating < 1 || rating > 6)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Rating must be between 1 and 6");
+        if (rating != null && (rating < 1 || rating > 5)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid rating. Must be between 1 and 5");
         }
     }
 
@@ -229,5 +270,9 @@ public class BookService {
 
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Invalid isbn format. Use ISBN-10 or ISBN-13.");
+    }
+
+    private double roundToOneDecimal(double value) {
+        return Math.round(value * 10.0) / 10.0;
     }
 }

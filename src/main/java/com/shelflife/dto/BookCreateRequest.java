@@ -45,9 +45,9 @@ public class BookCreateRequest {
     @Schema(description = "Reading shelf.", allowableValues = {"reading", "finished", "want-to-read"}, requiredMode = Schema.RequiredMode.REQUIRED)
     private String shelf;
 
-    @Min(value = 1, message = "Rating must be between 1 and 6")
-    @Max(value = 6, message = "Rating must be between 1 and 6")
-    @Schema(description = "User rating between 1 and 6.", minimum = "1", maximum = "6")
+    @Min(value = 1, message = "Invalid rating. Must be between 1 and 5")
+    @Max(value = 5, message = "Invalid rating. Must be between 1 and 5")
+    @Schema(description = "User rating between 1 and 5 (standard star scale).", minimum = "1", maximum = "5")
     private Integer rating;
 
     @Size(max = 5000, message = "Notes must not exceed 5000 characters")

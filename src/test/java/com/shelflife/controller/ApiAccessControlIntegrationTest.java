@@ -1,5 +1,6 @@
 package com.shelflife.controller;
 
+import com.shelflife.dto.BookRatingSummaryResponse;
 import com.shelflife.dto.BookResponse;
 import com.shelflife.dto.BookSearchResult;
 import com.shelflife.dto.PagedResponse;
@@ -23,6 +24,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -84,6 +86,20 @@ class ApiAccessControlIntegrationTest {
         mockMvc.perform(get("/api/books/search")
                         .param("isbn", "invalid"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void ratings_shouldAllowUnauthenticatedRequest() throws Exception {
+        when(bookService.getRatingSummary("book-1")).thenReturn(
+                BookRatingSummaryResponse.builder()
+                        .googleBookId("book-1")
+                        .averageRating(null)
+                        .ratingCount(0)
+                        .distribution(Map.of(1, 0L, 2, 0L, 3, 0L, 4, 0L, 5, 0L))
+                        .build());
+
+        mockMvc.perform(get("/api/books/book-1/ratings"))
+                .andExpect(status().isOk());
     }
 
     @Test

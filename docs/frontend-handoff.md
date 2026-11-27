@@ -200,6 +200,7 @@ Out-of-range `page` values (beyond available data) return an empty `content` arr
 | Method | Path             | Auth | Request Body | Success | Description                         |
 |--------|------------------|------|--------------|---------|-------------------------------------|
 | `GET`  | `/books/search`  | ❌   | —            | 200     | Search Google Books by metadata/ISBN |
+| `GET`  | `/books/{googleBookId}/ratings` | ❌ | — | 200 | Community rating summary (average, count, 1-5 distribution) |
 
 ### Reading Tests
 
@@ -362,7 +363,7 @@ Returned by `/auth/register`, `/auth/login`, and `/auth/refresh`.
 | `isbn`         | string   | No       | ISBN-10 or ISBN-13 (hyphens/spaces accepted)        |
 | `authors`      | string[] | No       | List of author names                                |
 | `coverImageUrl`| string   | No       | Max 2048 chars                                      |
-| `rating`       | integer  | No       | 1–6 inclusive                                       |
+| `rating`       | integer  | No       | 1–5 inclusive                                       |
 | `notes`        | string   | No       | Max 5000 chars                                      |
 | `startedAt`    | date     | No       | ISO-8601: `YYYY-MM-DD`                              |
 | `finishedAt`   | date     | No       | ISO-8601: `YYYY-MM-DD`                              |
@@ -384,7 +385,7 @@ All fields are optional. Omitted fields are **not changed**. Send `null` to expl
 |-------------|---------|-----------------------------------------------|
 | `isbn`      | string  | ISBN-10 or ISBN-13 (hyphens/spaces accepted)  |
 | `shelf`     | string  | `reading`, `finished`, or `want-to-read`      |
-| `rating`    | integer | 1–6 inclusive                                 |
+| `rating`    | integer | 1–5 inclusive                                 |
 | `notes`     | string  | Max 5000 chars                                |
 | `startedAt` | date    | ISO-8601: `YYYY-MM-DD`                        |
 | `finishedAt`| date    | ISO-8601: `YYYY-MM-DD`                        |
@@ -466,6 +467,27 @@ All fields are optional. Omitted fields are **not changed**. Send `null` to expl
 | `publishedDate` | string   | Yes      |
 
 > `publishedDate` is a raw string from Google Books (e.g. `"2018"`, `"2018-01"`, or `"2018-01-06"`). Do not assume a fixed format.
+
+#### `BookRatingSummaryResponse`
+
+`GET /api/books/{googleBookId}/ratings` — no auth required. Aggregated across every user who
+has saved this book under this Google Books volume id, not just the caller.
+
+```json
+{
+  "googleBookId": "NggnmAEACAAJ",
+  "averageRating": 4.3,
+  "ratingCount": 3,
+  "distribution": { "1": 0, "2": 0, "3": 0, "4": 2, "5": 1 }
+}
+```
+
+| Field           | Type                 | Nullable | Description                                        |
+|-----------------|----------------------|----------|-----------------------------------------------------|
+| `googleBookId`  | string               | No       |                                                      |
+| `averageRating` | number               | Yes      | Null when `ratingCount` is 0                        |
+| `ratingCount`   | integer              | No       | Number of users who have rated this book            |
+| `distribution`  | object (string→int)  | No       | Keys `"1"`–`"5"`; always present, zero-filled       |
 
 ---
 
@@ -837,7 +859,7 @@ Use the `code` field in error responses for deterministic frontend handling.
 | `VALIDATION_ERROR`              | Bean validation failed (missing required field, format error)    |
 | `INVALID_PAGINATION_PARAMS`     | `page < 0` or `size < 1` or `size > 100`                       |
 | `INVALID_SHELF`                 | Shelf name not in `[reading, finished, want-to-read]`            |
-| `INVALID_RATING`                | Rating outside 1–6                                               |
+| `INVALID_RATING`                | Rating outside 1–5                                               |
 | `INVALID_ISBN`                  | ISBN format invalid or normalisation failed                      |
 | `INVALID_DATE_RANGE`            | `from` is after `to` in list filters                             |
 | `READING_TEST_MISSING_METADATA` | Book has no Google Books ID for page-count lookup               |

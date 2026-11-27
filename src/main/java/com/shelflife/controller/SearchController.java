@@ -1,6 +1,8 @@
 package com.shelflife.controller;
 
+import com.shelflife.dto.BookRatingSummaryResponse;
 import com.shelflife.dto.BookSearchResult;
+import com.shelflife.service.BookService;
 import com.shelflife.service.GoogleBooksService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -10,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,18 +22,19 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Exposes public book-search endpoints backed by Google Books.
+ * Exposes public book-search and community-rating endpoints. No authentication required.
  */
 @RestController
 @RequestMapping("/api/books")
 @RequiredArgsConstructor
-@Tag(name = "Search", description = "Public Google Books search. No authentication required.")
+@Tag(name = "Search", description = "Public Google Books search and community ratings. No authentication required.")
 public class SearchController {
 
     private static final Pattern ISBN_10_PATTERN = Pattern.compile("^[0-9]{9}[0-9Xx]$");
     private static final Pattern ISBN_13_PATTERN = Pattern.compile("^[0-9]{13}$");
 
     private final GoogleBooksService googleBooksService;
+    private final BookService bookService;
 
     /**
      * Searches books by metadata or ISBN.
@@ -80,6 +84,24 @@ public class SearchController {
         }
 
         return googleBooksService.searchBooks(title, author, publisher, year, null);
+    }
+
+    /**
+     * Returns the community rating summary for a book — average, count, and
+     * 1-5 distribution — aggregated across every user who has saved it.
+     *
+     * @param googleBookId Google Books volume identifier
+     * @return rating summary
+     */
+    @Operation(
+            summary = "Get a book's community rating",
+            description = "Returns the average rating, rating count, and 1-5 star distribution across all "
+                    + "users who have saved this book. This endpoint is public."
+    )
+    @ApiResponse(responseCode = "200", description = "Rating summary (zero ratings if nobody has rated it yet)")
+    @GetMapping("/{googleBookId}/ratings")
+    public BookRatingSummaryResponse getRatingSummary(@PathVariable String googleBookId) {
+        return bookService.getRatingSummary(googleBookId);
     }
 
     private String normalizeIsbn(String isbn) {

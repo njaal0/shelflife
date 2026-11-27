@@ -12,6 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -157,29 +158,29 @@ class BookServiceTest {
                 .googleBookId("book-2")
                 .title("Dice Book")
                 .shelf("finished")
-                .rating(6)
+                .rating(5)
                 .build();
 
         when(bookEntryRepository.save(any(BookEntry.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         BookResponse created = bookService.createBook("user-123", request);
-        assertEquals(6, created.getRating());
+        assertEquals(5, created.getRating());
         verify(userService).assertUserExists("user-123");
     }
 
     @Test
-    void createBook_shouldRejectRatingAboveSix() {
+    void createBook_shouldRejectRatingAboveFive() {
         BookCreateRequest request = BookCreateRequest.builder()
                 .title("Over rated")
                 .shelf("finished")
-                .rating(7)
+                .rating(6)
                 .build();
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> bookService.createBook("user-123", request));
 
         assertEquals(400, ex.getStatusCode().value());
-        assertTrue(ex.getReason().contains("Rating must be between 1 and 6"));
+        assertTrue(ex.getReason().contains("Invalid rating. Must be between 1 and 5"));
         verify(userService).assertUserExists("user-123");
     }
 
@@ -233,5 +234,45 @@ class BookServiceTest {
         assertEquals(409, ex.getStatusCode().value());
         assertEquals("Book is already on your shelf", ex.getReason());
         verify(userService).assertUserExists("user-123");
+    }
+
+    @Test
+    void getRatingSummary_shouldAverageAcrossAllUsers() {
+        when(bookEntryRepository.findByGoogleBookIdAndRatingIsNotNull("book-1")).thenReturn(List.of(
+                BookEntry.builder().id("e1").userId("user-a").googleBookId("book-1").rating(5).build(),
+                BookEntry.builder().id("e2").userId("user-b").googleBookId("book-1").rating(4).build(),
+                BookEntry.builder().id("e3").userId("user-c").googleBookId("book-1").rating(4).build()
+        ));
+
+        var summary = bookService.getRatingSummary("book-1");
+
+        assertEquals("book-1", summary.getGoogleBookId());
+        assertEquals(4.3, summary.getAverageRating());
+        assertEquals(3, summary.getRatingCount());
+        assertEquals(0L, summary.getDistribution().get(1));
+        assertEquals(0L, summary.getDistribution().get(2));
+        assertEquals(0L, summary.getDistribution().get(3));
+        assertEquals(2L, summary.getDistribution().get(4));
+        assertEquals(1L, summary.getDistribution().get(5));
+    }
+
+    @Test
+    void getRatingSummary_shouldReturnNullAverageWhenNobodyHasRatedIt() {
+        when(bookEntryRepository.findByGoogleBookIdAndRatingIsNotNull("book-2")).thenReturn(List.of());
+
+        var summary = bookService.getRatingSummary("book-2");
+
+        assertNull(summary.getAverageRating());
+        assertEquals(0, summary.getRatingCount());
+        assertEquals(5, summary.getDistribution().size());
+        summary.getDistribution().values().forEach(count -> assertEquals(0L, count));
+    }
+
+    @Test
+    void getRatingSummary_shouldRejectBlankGoogleBookId() {
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> bookService.getRatingSummary("  "));
+
+        assertEquals(400, ex.getStatusCode().value());
     }
 }
