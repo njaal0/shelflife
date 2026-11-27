@@ -10,16 +10,13 @@ import com.shelflife.repository.ReadingTestRepository;
 import com.shelflife.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -39,83 +36,6 @@ class UserServiceTest {
 
     @InjectMocks
     private UserService userService;
-
-    @Test
-    void ensureUserExists_shouldCreateOnFirstAuth() {
-        when(userRepository.findById("uid-1")).thenReturn(Optional.empty());
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        userService.ensureUserExists("uid-1", "u1@example.com", "User One");
-
-        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
-        verify(userRepository).save(captor.capture());
-        User saved = captor.getValue();
-
-        assertEquals("uid-1", saved.getId());
-        assertEquals("u1@example.com", saved.getEmail());
-        assertEquals("User One", saved.getDisplayName());
-        assertNotNull(saved.getCreatedAt());
-        assertNotNull(saved.getUpdatedAt());
-        assertNotNull(saved.getLastLoginAt());
-    }
-
-    @Test
-    void ensureUserExists_shouldBeIdempotentAndUpdateLogin() {
-        User existing = User.builder()
-                .id("uid-1")
-                .email("u1@example.com")
-                .displayName("User One")
-                .createdAt(LocalDateTime.now().minusDays(2))
-                .updatedAt(LocalDateTime.now().minusDays(1))
-                .lastLoginAt(LocalDateTime.now().minusDays(1))
-                .build();
-
-        when(userRepository.findById("uid-1")).thenReturn(Optional.of(existing));
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        userService.ensureUserExists("uid-1", "u1@example.com", "User One");
-
-        verify(userRepository).save(existing);
-        assertNotNull(existing.getUpdatedAt());
-        assertNotNull(existing.getLastLoginAt());
-    }
-
-    @Test
-    void ensureUserExists_shouldOverwriteStaleEmailFromFirebase() {
-        User existing = User.builder()
-                .id("uid-1")
-                .email("old@example.com")
-                .emailNormalized("old@example.com")
-                .displayName("Old Name")
-                .build();
-
-        when(userRepository.findById("uid-1")).thenReturn(Optional.of(existing));
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        userService.ensureUserExists("uid-1", "new@example.com", "New Name");
-
-        assertEquals("new@example.com", existing.getEmail());
-        assertEquals("new@example.com", existing.getEmailNormalized());
-        assertEquals("New Name", existing.getDisplayName());
-    }
-
-    @Test
-    void ensureUserExists_shouldNotClearEmailWhenFirebaseEmailIsBlank() {
-        User existing = User.builder()
-                .id("uid-1")
-                .email("existing@example.com")
-                .emailNormalized("existing@example.com")
-                .displayName("Existing Name")
-                .build();
-
-        when(userRepository.findById("uid-1")).thenReturn(Optional.of(existing));
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        userService.ensureUserExists("uid-1", null, null);
-
-        assertEquals("existing@example.com", existing.getEmail());
-        assertEquals("Existing Name", existing.getDisplayName());
-    }
 
     @Test
     void updateProfile_shouldRejectDuplicateEmail() {

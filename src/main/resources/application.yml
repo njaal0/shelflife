@@ -15,11 +15,10 @@ google:
     api:
       key: ${GOOGLE_BOOKS_API_KEY:}
 
-firebase:
-  auth:
-    enabled: ${FIREBASE_AUTH_ENABLED:true}
-    project-id: ${FIREBASE_PROJECT_ID:shelflife-968cf}
-    service-account-path: ${FIREBASE_SERVICE_ACCOUNT_PATH:classpath:firebase-service-account.json}
+jwt:
+  secret: ${JWT_SECRET:}
+  access-token-ttl-minutes: ${JWT_ACCESS_TOKEN_TTL_MINUTES:60}
+  refresh-token-ttl-days: ${JWT_REFRESH_TOKEN_TTL_DAYS:30}
 
 app:
   cors:

@@ -14,39 +14,33 @@ import java.util.stream.Collectors;
 /**
  * Validates production-sensitive configuration at startup.
  *
- * <p>Outside the local profile, this validator enforces that Firebase auth remains enabled,
- * required Firebase settings are present, and CORS origins are explicitly configured with
+ * <p>Outside the local profile, this validator enforces that a sufficiently strong JWT
+ * signing secret is configured and that CORS origins are explicitly configured with
  * non-localhost values.
  */
 @Slf4j
 @Component
 public class ProductionConfigurationValidator {
 
+    private static final int MIN_JWT_SECRET_LENGTH = 32;
+
     private final Environment environment;
-    private final boolean firebaseAuthEnabled;
-    private final String firebaseProjectId;
-    private final String firebaseServiceAccountPath;
+    private final String jwtSecret;
     private final List<String> allowedOrigins;
 
     /**
      * Creates a validator for runtime configuration safeguards.
      *
      * @param environment active Spring environment
-     * @param firebaseAuthEnabled whether Firebase authentication is enabled
-     * @param firebaseProjectId configured Firebase project id
-     * @param firebaseServiceAccountPath configured Firebase service-account path
+     * @param jwtSecret configured JWT signing secret
      * @param allowedOrigins configured CORS allowed origins
      */
     public ProductionConfigurationValidator(
             Environment environment,
-            @Value("${firebase.auth.enabled:false}") boolean firebaseAuthEnabled,
-            @Value("${firebase.auth.project-id:}") String firebaseProjectId,
-            @Value("${firebase.auth.service-account-path:}") String firebaseServiceAccountPath,
+            @Value("${jwt.secret:}") String jwtSecret,
             @Value("${app.cors.allowed-origins:}") List<String> allowedOrigins) {
         this.environment = environment;
-        this.firebaseAuthEnabled = firebaseAuthEnabled;
-        this.firebaseProjectId = firebaseProjectId;
-        this.firebaseServiceAccountPath = firebaseServiceAccountPath;
+        this.jwtSecret = jwtSecret;
         this.allowedOrigins = allowedOrigins;
     }
 
@@ -60,17 +54,13 @@ public class ProductionConfigurationValidator {
             return;
         }
 
-        if (!firebaseAuthEnabled) {
-            throw new IllegalStateException("firebase.auth.enabled must be true outside local profile");
+        if (jwtSecret == null || jwtSecret.isBlank()) {
+            throw new IllegalStateException("jwt.secret must be configured outside local profile");
         }
 
-        if (firebaseProjectId == null || firebaseProjectId.isBlank()) {
-            throw new IllegalStateException("firebase.auth.project-id must be configured outside local profile");
-        }
-
-        if (firebaseServiceAccountPath == null || firebaseServiceAccountPath.isBlank()) {
+        if (jwtSecret.length() < MIN_JWT_SECRET_LENGTH) {
             throw new IllegalStateException(
-                    "firebase.auth.service-account-path must be configured outside local profile"
+                    "jwt.secret must be at least " + MIN_JWT_SECRET_LENGTH + " characters outside local profile"
             );
         }
 

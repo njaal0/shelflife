@@ -15,6 +15,10 @@ public class ErrorCodes {
     public static final String BOOK_NOT_FOUND = "BOOK_NOT_FOUND";
     public static final String READING_TEST_NOT_FOUND = "READING_TEST_NOT_FOUND";
 
+    // Auth errors
+    public static final String INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
+    public static final String INVALID_REFRESH_TOKEN = "INVALID_REFRESH_TOKEN";
+
     // Conflict errors
     public static final String DUPLICATE_EMAIL = "DUPLICATE_EMAIL";
     public static final String BOOK_ALREADY_ON_SHELF = "BOOK_ALREADY_ON_SHELF";

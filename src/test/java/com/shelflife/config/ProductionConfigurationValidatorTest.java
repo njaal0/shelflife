@@ -11,12 +11,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ProductionConfigurationValidatorTest {
 
+    private static final String VALID_SECRET = "a-sufficiently-long-jwt-signing-secret-32+";
+
     @Test
     void validate_shouldAllowLocalProfileWithRelaxedSettings() {
         ProductionConfigurationValidator validator = new ProductionConfigurationValidator(
                 new MockEnvironment().withProperty("spring.profiles.active", "local"),
-                false,
-                "",
                 "",
                 List.of("http://localhost:3000")
         );
@@ -25,54 +25,34 @@ class ProductionConfigurationValidatorTest {
     }
 
     @Test
-    void validate_shouldRejectDisabledFirebaseOutsideLocalProfile() {
+    void validate_shouldRejectMissingJwtSecretOutsideLocalProfile() {
         ProductionConfigurationValidator validator = new ProductionConfigurationValidator(
                 new MockEnvironment().withProperty("spring.profiles.active", "prod"),
-                false,
-                "shelflife-prod",
-                "file:/secure/firebase.json",
+                "",
                 List.of("https://app.shelflife.com")
         );
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, validator::validate);
-        assertEquals("firebase.auth.enabled must be true outside local profile", ex.getMessage());
+        assertEquals("jwt.secret must be configured outside local profile", ex.getMessage());
     }
 
     @Test
-    void validate_shouldRejectMissingFirebaseProjectIdOutsideLocalProfile() {
+    void validate_shouldRejectShortJwtSecretOutsideLocalProfile() {
         ProductionConfigurationValidator validator = new ProductionConfigurationValidator(
                 new MockEnvironment().withProperty("spring.profiles.active", "prod"),
-                true,
-                " ",
-                "file:/secure/firebase.json",
+                "too-short",
                 List.of("https://app.shelflife.com")
         );
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, validator::validate);
-        assertEquals("firebase.auth.project-id must be configured outside local profile", ex.getMessage());
-    }
-
-    @Test
-    void validate_shouldRejectMissingFirebaseServiceAccountPathOutsideLocalProfile() {
-        ProductionConfigurationValidator validator = new ProductionConfigurationValidator(
-                new MockEnvironment().withProperty("spring.profiles.active", "prod"),
-                true,
-                "shelflife-prod",
-                " ",
-                List.of("https://app.shelflife.com")
-        );
-
-        IllegalStateException ex = assertThrows(IllegalStateException.class, validator::validate);
-        assertEquals("firebase.auth.service-account-path must be configured outside local profile", ex.getMessage());
+        assertEquals("jwt.secret must be at least 32 characters outside local profile", ex.getMessage());
     }
 
     @Test
     void validate_shouldRejectWildcardCorsOriginOutsideLocalProfile() {
         ProductionConfigurationValidator validator = new ProductionConfigurationValidator(
                 new MockEnvironment().withProperty("spring.profiles.active", "prod"),
-                true,
-                "shelflife-prod",
-                "file:/secure/firebase.json",
+                VALID_SECRET,
                 List.of("*")
         );
 
@@ -84,9 +64,7 @@ class ProductionConfigurationValidatorTest {
     void validate_shouldRejectLocalhostCorsOriginOutsideLocalProfile() {
         ProductionConfigurationValidator validator = new ProductionConfigurationValidator(
                 new MockEnvironment().withProperty("spring.profiles.active", "prod"),
-                true,
-                "shelflife-prod",
-                "file:/secure/firebase.json",
+                VALID_SECRET,
                 List.of("http://localhost:3000")
         );
 
@@ -101,9 +79,7 @@ class ProductionConfigurationValidatorTest {
     void validate_shouldAllowSecureProductionConfiguration() {
         ProductionConfigurationValidator validator = new ProductionConfigurationValidator(
                 new MockEnvironment().withProperty("spring.profiles.active", "prod"),
-                true,
-                "shelflife-prod",
-                "file:/secure/firebase.json",
+                VALID_SECRET,
                 List.of("https://app.shelflife.com", "https://admin.shelflife.com")
         );
 
@@ -114,9 +90,7 @@ class ProductionConfigurationValidatorTest {
     void validate_shouldRejectMixedLocalAndNonLocalProfiles() {
         ProductionConfigurationValidator validator = new ProductionConfigurationValidator(
                 new MockEnvironment().withProperty("spring.profiles.active", "local,prod"),
-                true,
-                "shelflife-prod",
-                "file:/secure/firebase.json",
+                VALID_SECRET,
                 List.of("https://app.shelflife.com")
         );
 
@@ -128,9 +102,7 @@ class ProductionConfigurationValidatorTest {
     void validate_shouldRejectMissingCorsOriginsWhenNoProfileIsActive() {
         ProductionConfigurationValidator validator = new ProductionConfigurationValidator(
                 new MockEnvironment(),
-                true,
-                "shelflife-prod",
-                "file:/secure/firebase.json",
+                VALID_SECRET,
                 List.of(" ")
         );
 

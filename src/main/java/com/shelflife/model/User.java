@@ -20,14 +20,15 @@ import java.time.LocalDateTime;
 public class User {
 
     /**
-     * Not database-generated — set by the caller to the authenticated principal's id
-     * (the Firebase UID, or the raw bearer token value under the local profile).
+     * Not database-generated — assigned by {@code AuthService} at registration time.
      */
     @Id
     private String id;
     private String email;
     @Column(name = "email_normalized")
     private String emailNormalized;
+    @Column(name = "password_hash")
+    private String passwordHash;
     private String displayName;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shelflife.dto.ReadingTestCompletionRequest;
 import com.shelflife.dto.ReadingTestDailyPlanRequest;
 import com.shelflife.dto.ReadingTestResponse;
-import com.shelflife.filter.FirebaseAuthFilter;
+import com.shelflife.filter.JwtAuthFilter;
 import com.shelflife.model.ReadingTestStatus;
 import com.shelflife.service.ReadingTestService;
 import org.junit.jupiter.api.Test;
@@ -41,7 +41,7 @@ class ReadingTestControllerTest {
     private ReadingTestService readingTestService;
 
     @MockBean
-    private FirebaseAuthFilter firebaseAuthFilter;
+    private JwtAuthFilter jwtAuthFilter;
 
     @Test
     void startTest_shouldReturnCreated() throws Exception {

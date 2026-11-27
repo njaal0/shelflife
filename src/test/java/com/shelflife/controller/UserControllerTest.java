@@ -3,6 +3,7 @@ package com.shelflife.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shelflife.dto.UserResponse;
 import com.shelflife.dto.UserUpdateRequest;
+import com.shelflife.filter.JwtAuthFilter;
 import com.shelflife.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ class UserControllerTest {
 
     @MockBean
     private UserService userService;
+
+    @MockBean
+    private JwtAuthFilter jwtAuthFilter;
 
     @Test
     void getMyProfile_shouldReturnProfile() throws Exception {

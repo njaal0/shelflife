@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Locale;
-import java.util.Optional;
 
 /**
  * Handles local user lifecycle operations for authenticated principals.
@@ -26,47 +25,6 @@ public class UserService {
     private final UserRepository userRepository;
     private final BookEntryRepository bookEntryRepository;
     private final ReadingTestRepository readingTestRepository;
-
-    /**
-     * Ensures a local user record exists for the authenticated principal.
-     *
-     * @param userId the authenticated principal identifier
-     * @param email email resolved from the auth provider, if available
-     * @param displayName display name resolved from the auth provider, if available
-     */
-    public void ensureUserExists(String userId, String email, String displayName) {
-        Optional<User> existing = userRepository.findById(userId);
-        LocalDateTime now = LocalDateTime.now();
-        String normalizedEmail = normalizeEmail(email);
-
-        if (existing.isPresent()) {
-            User user = existing.get();
-            if (!isBlank(normalizedEmail)) {
-                user.setEmail(normalizedEmail);
-                user.setEmailNormalized(normalizedEmail);
-            } else if (isBlank(user.getEmailNormalized()) && !isBlank(user.getEmail())) {
-                user.setEmailNormalized(normalizeEmail(user.getEmail()));
-            }
-            if (!isBlank(displayName)) {
-                user.setDisplayName(displayName.trim());
-            }
-            user.setLastLoginAt(now);
-            user.setUpdatedAt(now);
-            userRepository.save(user);
-            return;
-        }
-
-        User created = User.builder()
-                .id(userId)
-            .email(normalizedEmail)
-            .emailNormalized(normalizedEmail)
-                .displayName(normalize(displayName))
-                .createdAt(now)
-                .updatedAt(now)
-                .lastLoginAt(now)
-                .build();
-        userRepository.save(created);
-    }
 
     /**
      * Returns the authenticated user's profile.

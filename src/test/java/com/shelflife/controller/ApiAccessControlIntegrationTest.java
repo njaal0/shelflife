@@ -4,7 +4,9 @@ import com.shelflife.dto.BookResponse;
 import com.shelflife.dto.BookSearchResult;
 import com.shelflife.dto.PagedResponse;
 import com.shelflife.dto.ReadingTestResponse;
+import com.shelflife.filter.JwtAuthFilter;
 import com.shelflife.model.ReadingTestStatus;
+import com.shelflife.security.JwtService;
 import com.shelflife.service.BookService;
 import com.shelflife.service.GoogleBooksService;
 import com.shelflife.service.ReadingTestService;
@@ -15,7 +17,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -37,13 +38,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = {SearchController.class, BookController.class, UserController.class, ReadingTestController.class})
-@Import(com.shelflife.config.SecurityConfig.class)
-@ActiveProfiles("local")
-@TestPropertySource(properties = "firebase.auth.enabled=false")
+@Import({com.shelflife.config.SecurityConfig.class, JwtAuthFilter.class, JwtService.class})
+@TestPropertySource(properties = {
+        "jwt.secret=a-sufficiently-long-jwt-signing-secret-32+",
+        "app.cors.allowed-origins=http://localhost:3000"
+})
 class ApiAccessControlIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JwtService jwtService;
 
     @MockBean
     private GoogleBooksService googleBooksService;
@@ -121,16 +127,21 @@ class ApiAccessControlIntegrationTest {
     }
 
     @Test
-    void protectedEndpoints_shouldAllowAuthenticatedRequestInLocalMode() throws Exception {
+    void protectedEndpoints_shouldRejectInvalidToken() throws Exception {
+        assertUnauthorized(get("/api/shelves")
+                .header("Authorization", "Bearer not-a-real-jwt"), "Invalid or expired token");
+    }
+
+    @Test
+    void protectedEndpoints_shouldAllowRequestWithValidToken() throws Exception {
         PagedResponse<BookResponse> emptyPage = PagedResponse.<BookResponse>builder()
                 .content(List.of()).page(0).size(20).totalElements(0).totalPages(0).build();
         when(bookService.getBooksForUser("user-1", 0, 20)).thenReturn(emptyPage);
 
         mockMvc.perform(get("/api/shelves")
-                        .header("Authorization", "Bearer user-1"))
+                        .header("Authorization", bearerToken("user-1")))
                 .andExpect(status().isOk());
 
-        verify(userService).ensureUserExists("user-1", null, null);
         verify(bookService).getBooksForUser("user-1", 0, 20);
     }
 
@@ -148,11 +159,11 @@ class ApiAccessControlIntegrationTest {
                 .thenThrow(new ResponseStatusException(NOT_FOUND, "Book entry not found"));
 
         mockMvc.perform(get("/api/books/book-1")
-                        .header("Authorization", "Bearer owner-user"))
+                        .header("Authorization", bearerToken("owner-user")))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/books/book-1")
-                        .header("Authorization", "Bearer other-user"))
+                        .header("Authorization", bearerToken("other-user")))
                 .andExpect(status().isNotFound());
 
         verify(bookService).getBookForUser("book-1", "owner-user");
@@ -173,13 +184,13 @@ class ApiAccessControlIntegrationTest {
                 .thenThrow(new ResponseStatusException(NOT_FOUND, "Book entry not found"));
 
         mockMvc.perform(put("/api/books/book-1")
-                        .header("Authorization", "Bearer owner-user")
+                        .header("Authorization", bearerToken("owner-user"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"shelf\":\"finished\"}"))
                 .andExpect(status().isOk());
 
         mockMvc.perform(put("/api/books/book-1")
-                        .header("Authorization", "Bearer other-user")
+                        .header("Authorization", bearerToken("other-user"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"shelf\":\"finished\"}"))
                 .andExpect(status().isNotFound());
@@ -194,11 +205,11 @@ class ApiAccessControlIntegrationTest {
                 .when(bookService).deleteBook("book-1", "other-user");
 
         mockMvc.perform(delete("/api/books/book-1")
-                        .header("Authorization", "Bearer owner-user"))
+                        .header("Authorization", bearerToken("owner-user")))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(delete("/api/books/book-1")
-                        .header("Authorization", "Bearer other-user"))
+                        .header("Authorization", bearerToken("other-user")))
                 .andExpect(status().isNotFound());
 
         verify(bookService).deleteBook("book-1", "owner-user");
@@ -217,11 +228,11 @@ class ApiAccessControlIntegrationTest {
                 .thenThrow(new ResponseStatusException(NOT_FOUND, "Reading test not found"));
 
         mockMvc.perform(get("/api/reading-tests/test-1")
-                        .header("Authorization", "Bearer owner-user"))
+                        .header("Authorization", bearerToken("owner-user")))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/reading-tests/test-1")
-                        .header("Authorization", "Bearer other-user"))
+                        .header("Authorization", bearerToken("other-user")))
                 .andExpect(status().isNotFound());
 
         verify(readingTestService).getTestForUser("test-1", "owner-user");
@@ -234,5 +245,9 @@ class ApiAccessControlIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("$.message").value(expectedMessage));
+    }
+
+    private String bearerToken(String userId) {
+        return "Bearer " + jwtService.generateAccessToken(userId);
     }
 }

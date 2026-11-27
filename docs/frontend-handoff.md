@@ -13,10 +13,11 @@ the live codebase at the end of Phase 5 and reflects all contracts locked in Pha
 4. [Pagination Contract](#4-pagination-contract)
 5. [Endpoint Matrix](#5-endpoint-matrix)
 6. [Request / Response Shapes](#6-request--response-shapes)
-   - [Users](#61-users)
-   - [Books](#62-books)
-   - [Book Search](#63-book-search)
-   - [Reading Tests](#64-reading-tests)
+   - [Auth](#61-auth)
+   - [Users](#62-users)
+   - [Books](#63-books)
+   - [Book Search](#64-book-search)
+   - [Reading Tests](#65-reading-tests)
 7. [Sample Requests & Responses](#7-sample-requests--responses)
    - [User Flow](#user-flow)
    - [Book Shelf Flow](#book-shelf-flow)
@@ -42,36 +43,66 @@ before introducing breaking changes.
 
 ## 2. Authentication
 
-All endpoints except `GET /api/books/search` require a valid bearer token in the
+ShelfLife issues and verifies its own JWTs — there is no external identity provider (Firebase
+or otherwise) in any environment, including local development. All endpoints except
+`POST /api/auth/**` and `GET /api/books/search` require a valid access token in the
 `Authorization` header:
 
 ```
-Authorization: Bearer <token>
+Authorization: Bearer <accessToken>
 ```
 
-### Production — Firebase ID Tokens
-
-Obtain a Firebase ID token from the Firebase SDK after the user signs in:
+### Registering and logging in
 
 ```js
-const token = await firebase.auth().currentUser.getIdToken();
-// Token expires after 1 hour; refresh automatically:
-const freshToken = await firebase.auth().currentUser.getIdToken(/* forceRefresh */ true);
+const res = await fetch('/api/auth/register', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ email, password, displayName }) // displayName optional
+});
+const { accessToken, refreshToken, tokenType, expiresInSeconds } = await res.json();
 ```
 
-### Local Development — Any Bearer Token
+`POST /api/auth/login` takes `{ email, password }` and returns the identical shape. Store both
+tokens (e.g. `refreshToken` in a secure, httpOnly-equivalent storage mechanism for your platform —
+it is a long-lived credential).
 
-When the server is started with `--spring.profiles.active=local`, Firebase validation is
-disabled. Any non-blank string is accepted as the bearer token and used directly as the
-`userId`. Use a fixed string such as `local-dev-user` for deterministic test data.
+### Refreshing an access token
+
+Access tokens expire after `expiresInSeconds` (1 hour by default). When one expires, exchange
+the refresh token for a new pair — **the old refresh token is revoked in the same call**
+(single-use rotation), so always persist the new `refreshToken` from the response:
+
+```js
+const res = await fetch('/api/auth/refresh', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ refreshToken })
+});
+const { accessToken, refreshToken: newRefreshToken } = await res.json();
+```
+
+Reusing an already-rotated (or expired, or never-issued) refresh token returns
+`401 INVALID_REFRESH_TOKEN`.
+
+### Logging out
+
+`POST /api/auth/logout` with `{ refreshToken }` revokes that refresh token. There is no
+server-side revocation for an individual outstanding access token — it simply expires on its
+own. Deleting the account (`DELETE /api/users/me`) revokes all of that user's refresh tokens
+immediately.
 
 ### Auth Error Responses
 
-| Condition                        | HTTP | Code (body) |
-|----------------------------------|------|-------------|
-| No `Authorization` header        | 401  | _(empty)_   |
-| Malformed or expired token       | 401  | _(empty)_   |
-| Token valid but user not in DB   | 404  | `USER_NOT_FOUND` |
+| Condition                             | HTTP | Code (body) |
+|----------------------------------------|------|-------------|
+| No `Authorization` header              | 401  | `UNAUTHORIZED` |
+| Malformed header / missing bearer token | 401 | `UNAUTHORIZED` |
+| Invalid, tampered, or expired access token | 401 | `UNAUTHORIZED` |
+| Token valid but user not in DB         | 404  | `USER_NOT_FOUND` |
+| `POST /api/auth/login` wrong email/password | 401 | `INVALID_CREDENTIALS` |
+| `POST /api/auth/register` email already registered | 409 | `DUPLICATE_EMAIL` |
+| `POST /api/auth/refresh` or `/logout` with a bad refresh token | 401 | `INVALID_REFRESH_TOKEN` |
 
 ---
 
@@ -134,6 +165,15 @@ Out-of-range `page` values (beyond available data) return an empty `content` arr
 
 ## 5. Endpoint Matrix
 
+### Auth
+
+| Method   | Path             | Auth | Request Body          | Success | Description                              |
+|----------|------------------|------|------------------------|---------|------------------------------------------|
+| `POST`   | `/auth/register` | ❌   | `RegisterRequest`      | 201     | Create an account, returns token pair    |
+| `POST`   | `/auth/login`    | ❌   | `LoginRequest`         | 200     | Verify credentials, returns token pair   |
+| `POST`   | `/auth/refresh`  | ❌   | `RefreshTokenRequest`  | 200     | Rotate refresh token, returns new pair   |
+| `POST`   | `/auth/logout`   | ❌   | `RefreshTokenRequest`  | 204     | Revoke a refresh token                   |
+
 ### Users
 
 | Method   | Path             | Auth | Request Body        | Success | Description                              |
@@ -185,7 +225,75 @@ Out-of-range `page` values (beyond available data) return an empty `content` arr
 
 ## 6. Request / Response Shapes
 
-### 6.1 Users
+### 6.1 Auth
+
+#### `RegisterRequest`
+
+```json
+{
+  "email": "user@example.com",
+  "password": "correct-password",
+  "displayName": "Jane Smith"
+}
+```
+
+| Field         | Type   | Required | Validation                          |
+|---------------|--------|----------|--------------------------------------|
+| `email`       | string | Yes      | Valid email format, max 320 chars   |
+| `password`    | string | Yes      | 8–72 characters                      |
+| `displayName` | string | No       | Max 100 chars                        |
+
+#### `LoginRequest`
+
+```json
+{
+  "email": "user@example.com",
+  "password": "correct-password"
+}
+```
+
+| Field      | Type   | Required |
+|------------|--------|----------|
+| `email`    | string | Yes      |
+| `password` | string | Yes      |
+
+#### `RefreshTokenRequest`
+
+Used for both `/auth/refresh` and `/auth/logout`.
+
+```json
+{
+  "refreshToken": "wubpafIF8Gp2N5CVOYZMbUBVQNEESgWtrqQmUo88tIA"
+}
+```
+
+| Field          | Type   | Required |
+|----------------|--------|----------|
+| `refreshToken` | string | Yes      |
+
+#### `AuthResponse`
+
+Returned by `/auth/register`, `/auth/login`, and `/auth/refresh`.
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzM4NCJ9...",
+  "refreshToken": "wubpafIF8Gp2N5CVOYZMbUBVQNEESgWtrqQmUo88tIA",
+  "tokenType": "Bearer",
+  "expiresInSeconds": 3600
+}
+```
+
+| Field              | Type    | Description                                              |
+|--------------------|---------|-----------------------------------------------------------|
+| `accessToken`      | string  | JWT to send as `Authorization: Bearer <accessToken>`      |
+| `refreshToken`     | string  | Opaque, single-use token for `/auth/refresh`               |
+| `tokenType`        | string  | Always `"Bearer"`                                          |
+| `expiresInSeconds` | integer | Access token lifetime from the moment it was issued        |
+
+---
+
+### 6.2 Users
 
 #### `UserUpdateRequest`
 
@@ -217,7 +325,7 @@ Out-of-range `page` values (beyond available data) return an empty `content` arr
 
 | Field         | Type     | Nullable | Description                         |
 |---------------|----------|----------|-------------------------------------|
-| `id`          | string   | No       | Firebase UID / local-dev user ID    |
+| `id`          | string   | No       | Server-generated UUID, assigned at registration |
 | `email`       | string   | Yes      | User email                          |
 | `displayName` | string   | Yes      | Display name                        |
 | `totalBooks`  | integer  | No       | Count of all saved book entries     |
@@ -227,7 +335,7 @@ Out-of-range `page` values (beyond available data) return an empty `content` arr
 
 ---
 
-### 6.2 Books
+### 6.3 Books
 
 #### `BookCreateRequest`
 
@@ -319,7 +427,7 @@ All fields are optional. Omitted fields are **not changed**. Send `null` to expl
 
 ---
 
-### 6.3 Book Search
+### 6.4 Book Search
 
 **No auth required.** At least one query parameter is required.
 
@@ -361,7 +469,7 @@ All fields are optional. Omitted fields are **not changed**. Send `null` to expl
 
 ---
 
-### 6.4 Reading Tests
+### 6.5 Reading Tests
 
 #### Reading Test Status Lifecycle
 
@@ -475,10 +583,26 @@ typical novel length (260–350 pages). Users can retry after Google Books becom
 
 ### User Flow
 
-#### Register / first login (automatic on first authenticated request)
+#### Register
 
-The backend creates a user profile on the first authenticated API call. No explicit
-registration endpoint is needed.
+```http
+POST /api/auth/register
+Content-Type: application/json
+
+{"email": "jane@example.com", "password": "correct-password", "displayName": "Jane Smith"}
+```
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzM4NCJ9...",
+  "refreshToken": "wubpafIF8Gp2N5CVOYZMbUBVQNEESgWtrqQmUo88tIA",
+  "tokenType": "Bearer",
+  "expiresInSeconds": 3600
+}
+```
+
+A user profile is created in this call — there is no separate "first login creates a profile"
+step anymore. Subsequent sessions use `POST /api/auth/login` with the same shape.
 
 #### Get profile
 
@@ -754,18 +878,26 @@ Use the `code` field in error responses for deterministic frontend handling.
 
 | Variable                     | Example value                               | Description                                      |
 |------------------------------|---------------------------------------------|--------------------------------------------------|
-| `MONGODB_URI`                | `mongodb+srv://user:pass@cluster.mongodb.net/shelflife` | MongoDB connection string            |
-| `FIREBASE_AUTH_ENABLED`      | `true`                                      | Must be `true` in production                     |
-| `FIREBASE_PROJECT_ID`        | `shelflife-968cf`                           | Firebase project ID                              |
-| `FIREBASE_SERVICE_ACCOUNT_PATH` | `/secrets/firebase-service-account.json` | Path to the Firebase service account JSON file   |
+| `DATABASE_URL`               | `jdbc:postgresql://db.example.com:5432/shelflife` | PostgreSQL JDBC connection string |
+| `DATABASE_USERNAME`          | `shelflife`                                 | PostgreSQL username                              |
+| `DATABASE_PASSWORD`          | `***`                                       | PostgreSQL password                              |
+| `JWT_SECRET`                 | a random string ≥32 chars                   | HMAC signing secret for access tokens — required, never reuse the local dev value |
 | `APP_CORS_ALLOWED_ORIGINS`   | `https://app.shelflife.example.com`         | Comma-separated list of allowed origins. No wildcards. No localhost. |
 | `GOOGLE_BOOKS_API_KEY`       | `AIza...`                                   | Optional but recommended to avoid anonymous quota limits |
+
+### Optional
+
+| Variable                      | Default | Description               |
+|--------------------------------|---------|----------------------------|
+| `JWT_ACCESS_TOKEN_TTL_MINUTES` | `60`    | Access token lifetime     |
+| `JWT_REFRESH_TOKEN_TTL_DAYS`   | `30`    | Refresh token lifetime    |
 
 ### Local Development Overrides
 
 | Variable                     | Default (local profile)          | Description                                    |
 |------------------------------|----------------------------------|------------------------------------------------|
-| `MONGODB_URI`                | `mongodb://localhost:27017/shelflife` | Override for Atlas or remote dev DB       |
+| `DATABASE_URL`               | `jdbc:postgresql://localhost:5432/shelflife` | Override for a remote dev DB |
+| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | `shelflife` / `shelflife` | Override for a remote dev DB |
 | `APP_CORS_ALLOWED_ORIGINS`   | `http://localhost:3000`          | Override for different frontend dev port        |
 | `GOOGLE_BOOKS_API_KEY`       | _(empty — lower quota)_          | Override to use a key in local development      |
 
@@ -773,11 +905,7 @@ Use the `code` field in error responses for deterministic frontend handling.
 
 The following are managed by the `local` Spring profile and do not need to be set:
 
-- `FIREBASE_AUTH_ENABLED` (forced `false` in local profile)
-- `FIREBASE_PROJECT_ID` (set to `local-dev`)
-- `FIREBASE_SERVICE_ACCOUNT_PATH`
-- `READING_TEST_ACTIVE_INDEX_INITIALIZER_ENABLED`
-- `USER_EMAIL_INDEX_INITIALIZER_ENABLED`
+- `JWT_SECRET` (a dev-only insecure default ships in `application-local.yml`)
 
 ---
 

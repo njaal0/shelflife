@@ -7,7 +7,7 @@ ShelfLife is a Spring Boot backend for a personal bookshelf and reading planner 
 - **Java 17**
 - **Spring Boot 3.x**
 - **PostgreSQL** via Spring Data JPA, with Flyway migrations
-- **Spring Security** with Firebase JWT filter scaffold
+- **Spring Security** with self-issued JWT access/refresh tokens
 - **Google Books API** integration
 - **Maven** build
 
@@ -28,6 +28,10 @@ ShelfLife is a Spring Boot backend for a personal bookshelf and reading planner 
 
 | Method | Endpoint | Description |
 |---|---|---|
+| `POST` | `/api/auth/register` | Create an account, returns an access/refresh token pair |
+| `POST` | `/api/auth/login` | Verify email/password, returns an access/refresh token pair |
+| `POST` | `/api/auth/refresh` | Exchange a refresh token for a new token pair (rotates the refresh token) |
+| `POST` | `/api/auth/logout` | Revoke a refresh token |
 | `GET` | `/api/books/search` | Public Google Books search (query params: `title`, `author`, `publisher`, `year`, `isbn`) |
 | `GET` | `/api/shelves` | Get all books for authenticated user |
 | `GET` | `/api/shelves/{shelf}` | Get books for a specific shelf |
@@ -150,55 +154,59 @@ All API error responses include a `code` field indicating the error type for det
 
 ### Authentication
 
-ShelfLife supports two authentication modes depending on deployment environment:
+ShelfLife issues and verifies its own JWTs — there is no external identity provider. The same flow is used in every environment, including local development.
 
-#### Production Mode: Firebase Authentication
-- **Enabled by**: `firebase.auth.enabled=true` (default outside local profile)
-- **Token source**: Firebase ID tokens from your frontend
-- **Validation**: Tokens are verified against Firebase Admin SDK using the service account
-- **Token format**: ID token (JWT) obtained from Firebase Authentication
+#### Registering and logging in
 
-**How frontend obtains a token:**
-1. User signs in via Firebase Authentication SDK in frontend
-2. Frontend calls `getIdToken()` on the authenticated user:
-   ```javascript
-   const user = auth.currentUser;
-   const token = await user.getIdToken();
-   ```
-3. Frontend includes token in Authorization header:
-   ```javascript
-   headers: {
-     'Authorization': `Bearer ${token}`
-   }
-   ```
-
-**Token lifecycle:**
-- ID tokens expire after **1 hour** (default Firebase setting)
-- Frontend should refresh token before expiration:
-  ```javascript
-  // Firebase SDK handles automatic refresh
-  const refreshedToken = await user.getIdToken(true); // Force refresh
-  ```
-- Expired tokens result in `401 Unauthorized` response from backend
-
-#### Local Development Mode: Any Bearer Token
-- **Enabled by**: `spring.profiles.active=local` with `firebase.auth.enabled=false` (configured in `application-local.yml`)
-- **Token source**: Any non-blank string becomes the user ID
-- **Validation**: Disabled — useful for manual testing and frontend development
-- **Example**: `Bearer alice` creates a user with ID `alice`
-
-**Usage in local mode:**
 ```bash
-# Any string after "Bearer " becomes the user ID
-curl -H "Authorization: Bearer alice" http://localhost:8080/api/users/me
+curl -X POST http://localhost:8080/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"alice@example.com","password":"correct-password","displayName":"Alice"}'
+
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"alice@example.com","password":"correct-password"}'
 ```
+
+Both return the same shape:
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzM4NCJ9...",
+  "refreshToken": "wubpafIF8Gp2N5CVOYZMbUBVQNEESgWtrqQmUo88tIA",
+  "tokenType": "Bearer",
+  "expiresInSeconds": 3600
+}
+```
+
+Send the access token on every authenticated request:
+
+```bash
+curl -H "Authorization: Bearer <accessToken>" http://localhost:8080/api/users/me
+```
+
+#### Token lifecycle
+
+- **Access tokens** are short-lived, self-contained JWTs (`JWT_ACCESS_TOKEN_TTL_MINUTES`, default 60 minutes). Verification is purely cryptographic — the backend never touches the database to check one, so there is no way to revoke a single access token early; it simply expires.
+- **Refresh tokens** are opaque, single-use, revocable values (`JWT_REFRESH_TOKEN_TTL_DAYS`, default 30 days). Only a SHA-256 hash of each one is stored in the database.
+- **Refreshing**: `POST /api/auth/refresh` with `{"refreshToken": "..."}` returns a brand-new access/refresh pair and immediately revokes the refresh token that was presented (rotation — each refresh token works exactly once).
+- **Logging out**: `POST /api/auth/logout` with `{"refreshToken": "..."}` revokes that refresh token. There is no server-side way to revoke an outstanding access token; a logged-out session's access token remains valid until it naturally expires.
+- Deleting an account (`DELETE /api/users/me`) revokes all of that user's refresh tokens immediately (cascading delete).
 
 #### Protected Endpoints
 
-All `/api/**` endpoints except `GET /api/books/search` require valid authentication:
-- Missing Authorization header → `401 Unauthorized` with code `UNAUTHORIZED`
-- Invalid/expired token → `401 Unauthorized` with code `UNAUTHORIZED`
-- Malformed header → `401 Unauthorized` with code `UNAUTHORIZED`
+All `/api/**` endpoints except `POST /api/auth/**` and `GET /api/books/search` require a valid access token:
+- Missing Authorization header → `401 Unauthorized`, code `UNAUTHORIZED`
+- Malformed header (not `Bearer <token>`) → `401 Unauthorized`, code `UNAUTHORIZED`
+- Invalid, tampered, or expired token → `401 Unauthorized`, code `UNAUTHORIZED`, message `"Invalid or expired token"`
+
+#### Auth-specific error codes
+
+| Code | When |
+|---|---|
+| `INVALID_CREDENTIALS` | `POST /api/auth/login` with a wrong email/password combination (401) |
+| `INVALID_REFRESH_TOKEN` | `POST /api/auth/refresh` or `/logout` with an unknown, expired, or already-used refresh token (401) |
+| `DUPLICATE_EMAIL` | `POST /api/auth/register` with an email that's already registered (409) |
 
 ## Production Deployment Configuration
 
@@ -211,9 +219,9 @@ The following environment variables must be explicitly set outside the `local` p
 | `DATABASE_URL`                      | PostgreSQL JDBC connection string (required)                          | `jdbc:postgresql://db.example.com:5432/shelflife` |
 | `DATABASE_USERNAME`                 | PostgreSQL username (required)                                        | `shelflife`                       |
 | `DATABASE_PASSWORD`                 | PostgreSQL password (required)                                        | `***`                             |
-| `FIREBASE_AUTH_ENABLED`             | Enable Firebase token validation (must be `true`)                     | `true`                            |
-| `FIREBASE_PROJECT_ID`               | Firebase project identifier (required)                                | `shelflife-968cf`                 |
-| `FIREBASE_SERVICE_ACCOUNT_PATH`     | Path to Firebase service account JSON file (required)                 | `file:/etc/secrets/firebase-sa.json` |
+| `JWT_SECRET`                        | HMAC signing secret for access tokens — at least 32 characters (required) | a long random string, e.g. from `openssl rand -base64 48` |
+| `JWT_ACCESS_TOKEN_TTL_MINUTES`      | Access token lifetime in minutes (optional)                           | `60`                               |
+| `JWT_REFRESH_TOKEN_TTL_DAYS`        | Refresh token lifetime in days (optional)                             | `30`                                |
 | `GOOGLE_BOOKS_API_KEY`              | Google Books API key for authenticated requests (recommended)        | `AIza...`                         |
 | `APP_CORS_ALLOWED_ORIGINS`          | Comma-separated list of allowed frontend origins (required)          | `https://myapp.com,https://staging.myapp.com` |
 
@@ -255,9 +263,8 @@ The application validates configuration at startup and fails fast if issues are 
 
 | Condition | Error Message |
 |-----------|---------------|
-| Outside `local` profile with `firebase.auth.enabled=false` | `firebase.auth.enabled must be true outside local profile` |
-| Missing `FIREBASE_PROJECT_ID` | `firebase.auth.project-id must be configured outside local profile` |
-| Missing `FIREBASE_SERVICE_ACCOUNT_PATH` | `firebase.auth.service-account-path must be configured outside local profile` |
+| Missing `JWT_SECRET` outside `local` profile | `jwt.secret must be configured outside local profile` |
+| `JWT_SECRET` shorter than 32 characters outside `local` profile | `jwt.secret must be at least 32 characters outside local profile` |
 | Missing `APP_CORS_ALLOWED_ORIGINS` | `app.cors.allowed-origins must contain at least one origin` |
 | Wildcard in CORS origins | `app.cors.allowed-origins must not contain wildcard '*'` |
 | Localhost in CORS origins | `app.cors.allowed-origins must not contain localhost origins outside local profile` |
@@ -265,9 +272,7 @@ The application validates configuration at startup and fails fast if issues are 
 
 **Pre-deployment checklist:**
 - [ ] `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` set to a production PostgreSQL instance
-- [ ] `FIREBASE_AUTH_ENABLED=true`
-- [ ] `FIREBASE_PROJECT_ID` matches Firebase console project
-- [ ] `FIREBASE_SERVICE_ACCOUNT_PATH` points to service account JSON (not committed to repo)
+- [ ] `JWT_SECRET` set to a random value of at least 32 characters, different from any local/dev value, not committed to the repo
 - [ ] `GOOGLE_BOOKS_API_KEY` set (if higher quota needed)
 - [ ] `APP_CORS_ALLOWED_ORIGINS` set to production frontend URL(s) only
 - [ ] No `spring.profiles.active=local` in production environment
@@ -278,12 +283,14 @@ The application validates configuration at startup and fails fast if issues are 
 ```text
 src/main/java/com/shelflife/
 ├── config/
-│   ├── FirebaseConfig.java
 │   ├── ProductionConfigurationValidator.java
 │   └── SecurityConfig.java
 ├── filter/
-│   └── FirebaseAuthFilter.java
+│   └── JwtAuthFilter.java
+├── security/
+│   └── JwtService.java
 ├── controller/
+│   ├── AuthController.java
 │   ├── BookController.java
 │   ├── ReadingTestController.java
 │   ├── SearchController.java
@@ -292,12 +299,15 @@ src/main/java/com/shelflife/
 │   ├── BookEntry.java
 │   ├── ReadingTest.java
 │   ├── ReadingTestStatus.java
+│   ├── RefreshToken.java
 │   └── User.java
 ├── repository/
 │   ├── BookEntryRepository.java
 │   ├── ReadingTestRepository.java
+│   ├── RefreshTokenRepository.java
 │   └── UserRepository.java
 ├── service/
+│   ├── AuthService.java
 │   ├── BookService.java
 │   ├── GoogleBooksService.java
 │   ├── ReadingTestService.java
@@ -349,14 +359,14 @@ src/main/java/com/shelflife/
    ```
    Flyway applies the schema migrations in `src/main/resources/db/migration` automatically on startup — no manual schema setup needed beyond creating the empty database.
 
-3. **Start with the local profile** to bypass Firebase authentication:
+3. **Start with the local profile**:
    ```bash
    mvn spring-boot:run -Dspring-boot.run.profiles=local
    ```
    - Automatically loads `application-local.yml`
-   - Sets `firebase.auth.enabled=false`
+   - Uses a built-in dev-only `JWT_SECRET` default so no setup is needed
    - Allows CORS from localhost (3000, 3001)
-   - Any bearer token is accepted
+   - Authentication works exactly as it does in production — there is no bypass; register/log in to get a real token
 
 4. Verify startup:
    ```bash
@@ -364,23 +374,15 @@ src/main/java/com/shelflife/
    # Should return search results without requiring auth
    ```
 
-5. Test authenticated endpoint with any bearer token:
+5. Register a test user and call an authenticated endpoint:
    ```bash
-   curl -H "Authorization: Bearer local-dev-user" http://localhost:8080/api/users/me
-   # Should create/return user with ID "local-dev-user"
+   curl -X POST http://localhost:8080/api/auth/register \
+     -H "Content-Type: application/json" \
+     -d '{"email":"alice@example.com","password":"correct-password"}'
+   # => {"accessToken": "...", "refreshToken": "...", "tokenType": "Bearer", "expiresInSeconds": 3600}
+
+   curl -H "Authorization: Bearer <accessToken>" http://localhost:8080/api/users/me
    ```
-
-### Local Development User IDs
-
-When running in local mode, use any string as a bearer token to create test users:
-
-| User ID                 | Usage                                              | Token                         |
-|-------------------------|----|------------------------------------------------------------|
-| `local-dev-user`        | General local testing                               | `Bearer local-dev-user`       |
-| `alice`                 | Test user 1 (for comparing users/books)             | `Bearer alice`                |
-| `bob`                   | Test user 2                                         | `Bearer bob`                  |
-| `test-invalid-isbn`     | Test ISBN validation errors                         | `Bearer test-invalid-isbn`    |
-| `test-google-books-key` | Test Google Books API (requires `GOOGLE_BOOKS_API_KEY` env var) | `Bearer test-google-books-key` |
 
 ### Optional Environment Variables
 
@@ -444,9 +446,13 @@ psql "postgresql://shelflife:shelflife@localhost:5432/shelflife" -c "\dt"
 - Never hand-edit an already-applied migration file under `src/main/resources/db/migration` — add a new `V{n}__description.sql` file instead
 - On a throwaway local database, you can drop and recreate it to let Flyway re-apply from scratch
 
-**Firebase service account file not found:**
-- Only relevant in production; local mode bypasses Firebase
-- Ensure `firebase.auth.enabled=false` in active profile
+**"jwt.secret must be configured outside local profile" on startup:**
+- Only relevant outside the `local` profile; `application-local.yml` ships a dev-only default
+- Set `JWT_SECRET` to a random value of at least 32 characters
+
+**401 on every authenticated request:**
+- Confirm you're sending an access token (not the refresh token) in the `Authorization: Bearer <token>` header
+- Access tokens expire after `JWT_ACCESS_TOKEN_TTL_MINUTES` (default 60 min) — call `POST /api/auth/refresh` to get a new one
 
 **CORS errors from frontend:**
 - Verify frontend origin is in CORS allowed-origins (e.g., `http://localhost:3000`)
