@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import * as readingTestsApi from '../api/readingTests'
 import * as booksApi from '../api/books'
 import { ApiError } from '../api/client'
+import { EmptyState, Spinner } from '../components/EmptyState'
+import { Icon } from '../components/Icon'
 import type { BookResponse, ReadingTestResponse } from '../api/types'
 
 export function ReadingTestPage() {
@@ -92,7 +94,7 @@ export function ReadingTestPage() {
     })
   }
 
-  if (loading) return <p className="status">Loading…</p>
+  if (loading) return <Spinner />
 
   return (
     <div className="page">
@@ -100,83 +102,107 @@ export function ReadingTestPage() {
       {error && <p className="error">{error}</p>}
 
       {!test && (
-        <div>
-          <p>Calibrate your reading speed to estimate how long your books will take.</p>
-          <button onClick={handleStart}>Start test</button>
-        </div>
+        <EmptyState
+          icon="clock"
+          title="Calibrate your reading speed"
+          description="Read a short passage, and we'll estimate how long your saved books will take."
+          action={
+            <button className="btn" onClick={handleStart}>
+              Start test
+            </button>
+          }
+        />
       )}
 
       {test && test.status === 'IN_PROGRESS' && (
-        <div>
-          <p>Read the passage below at your normal pace, then stop the timer.</p>
-          <blockquote>{test.promptText}</blockquote>
+        <div className="page">
+          <p className="muted">Read the passage below at your normal pace, then stop the timer.</p>
+          <blockquote className="prompt-card">{test.promptText}</blockquote>
 
-          {!timerRunning && elapsedSeconds === 0 && <button onClick={handleBeginTimer}>Start reading</button>}
+          {!timerRunning && elapsedSeconds === 0 && (
+            <button className="btn" onClick={handleBeginTimer}>
+              Start reading
+            </button>
+          )}
 
           {timerRunning && (
-            <div>
-              <p className="status">Reading… {elapsedSeconds}s</p>
-              <button onClick={handleFinishTimer}>I'm done</button>
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', alignItems: 'flex-start' }}>
+              <div className="timer-display">
+                {elapsedSeconds}
+                <span>seconds</span>
+              </div>
+              <button className="btn" onClick={handleFinishTimer}>
+                I&rsquo;m done reading
+              </button>
             </div>
           )}
 
           {!timerRunning && elapsedSeconds > 0 && (
-            <div>
-              <p>Took {elapsedSeconds}s. Pick the books you want estimates for:</p>
-              <div className="checkbox-list">
+            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <p>
+                Took <strong>{elapsedSeconds}s</strong>. Pick the books you&rsquo;d like estimates for:
+              </p>
+              <div className="chip-list">
                 {books.map((book) => (
-                  <label key={book.id}>
+                  <label key={book.id} className={`chip${selectedBookIds.has(book.id) ? ' selected' : ''}`}>
                     <input
                       type="checkbox"
                       checked={selectedBookIds.has(book.id)}
                       onChange={() => toggleBook(book.id)}
                     />
+                    {selectedBookIds.has(book.id) && <Icon name="check" size={13} />}
                     {book.title}
                   </label>
                 ))}
               </div>
-              <button onClick={handleFinishTimer}>Calculate estimates</button>
+              <button className="btn" onClick={handleFinishTimer} style={{ alignSelf: 'flex-start' }}>
+                Calculate estimates
+              </button>
             </div>
           )}
         </div>
       )}
 
       {test && (test.status === 'SUBMITTED' || test.status === 'SCORED') && (
-        <div>
-          <p>
-            Calibrated speed: <strong>{test.wordsPerMinute} words/minute</strong>
-          </p>
-
-          <table className="plan-table">
-            <thead>
-              <tr>
-                <th>Book</th>
-                <th>Pages</th>
-                <th>Est. hours</th>
-                {test.status === 'SCORED' && <th>Days at your pace</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {test.bookPlans.map((plan) => (
-                <tr key={plan.bookEntryId}>
-                  <td>{plan.title}</td>
-                  <td>
-                    {plan.pageCount}
-                    {plan.isPageCountEstimate && <span className="muted"> (estimated)</span>}
-                  </td>
-                  <td>{plan.estimatedHours}</td>
-                  {test.status === 'SCORED' && <td>{plan.estimatedDaysAtDailyReading}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <p>
-            Total: {test.totalEstimatedDurationDays} days, {test.totalEstimatedDurationHours?.toFixed(1)} hours
+        <div className="page">
+          <div className="stat-row">
+            <div className="stat">
+              <span className="stat-value">{test.wordsPerMinute}</span>
+              <span className="stat-label">words / minute</span>
+            </div>
+            <div className="stat">
+              <span className="stat-value">
+                {test.totalEstimatedDurationDays}d {test.totalEstimatedDurationHours?.toFixed(1)}h
+              </span>
+              <span className="stat-label">total reading time</span>
+            </div>
             {test.status === 'SCORED' && test.totalEstimatedDaysAtDailyReading != null && (
-              <> · {test.totalEstimatedDaysAtDailyReading.toFixed(1)} days at your daily pace</>
+              <div className="stat">
+                <span className="stat-value">{test.totalEstimatedDaysAtDailyReading.toFixed(1)}</span>
+                <span className="stat-label">days at your pace</span>
+              </div>
             )}
-          </p>
+          </div>
+
+          <div className="card">
+            <div className="plan-list">
+              {test.bookPlans.map((plan) => (
+                <div className="plan-row" key={plan.bookEntryId}>
+                  <span className="plan-row-title">{plan.title}</span>
+                  <span className="plan-row-meta">
+                    <span>
+                      {plan.pageCount} pages
+                      {plan.isPageCountEstimate && <span className="badge badge-amber" style={{ marginLeft: '0.4rem' }}>estimated</span>}
+                    </span>
+                    <span>{plan.estimatedHours}h</span>
+                    {test.status === 'SCORED' && plan.estimatedDaysAtDailyReading != null && (
+                      <span>{plan.estimatedDaysAtDailyReading}d at your pace</span>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
 
           <div className="form-row">
             <input
@@ -185,10 +211,14 @@ export function ReadingTestPage() {
               value={dailyMinutes}
               onChange={(e) => setDailyMinutes(e.target.value)}
             />
-            <button onClick={handleApplyDailyPlan}>Calculate daily plan</button>
+            <button className="btn" onClick={handleApplyDailyPlan}>
+              Calculate daily plan
+            </button>
           </div>
 
-          <button onClick={() => setTest(null)}>Start a new test</button>
+          <button className="btn btn-secondary" style={{ alignSelf: 'flex-start' }} onClick={() => setTest(null)}>
+            Start a new test
+          </button>
         </div>
       )}
     </div>

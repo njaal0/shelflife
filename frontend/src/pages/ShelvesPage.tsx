@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as booksApi from '../api/books'
 import { BookCard } from '../components/BookCard'
+import { EmptyState, Spinner } from '../components/EmptyState'
+import { Icon } from '../components/Icon'
 import type { BookResponse, BookUpdateRequest, Shelf } from '../api/types'
 
 const FILTERS: Array<{ label: string; value: Shelf | 'all' }> = [
@@ -41,27 +43,34 @@ export function ShelvesPage() {
     <div className="page">
       <div className="page-header">
         <h1>Your shelves</h1>
-        <Link to="/search">+ Add a book</Link>
+        <Link to="/search" className="btn btn-secondary">
+          <Icon name="plus" size={15} />
+          Add a book
+        </Link>
       </div>
 
-      <div className="filter-row">
+      <div className="segmented">
         {FILTERS.map((f) => (
-          <button
-            key={f.value}
-            className={filter === f.value ? 'filter-active' : ''}
-            onClick={() => setFilter(f.value)}
-          >
+          <button key={f.value} className={filter === f.value ? 'active' : ''} onClick={() => setFilter(f.value)}>
             {f.label}
           </button>
         ))}
       </div>
 
-      {loading && <p className="status">Loading…</p>}
+      {loading && <Spinner />}
       {error && <p className="error">{error}</p>}
+
       {!loading && !error && books.length === 0 && (
-        <p className="status">
-          Nothing here yet. <Link to="/search">Search for a book</Link> to add one.
-        </p>
+        <EmptyState
+          icon="shelf"
+          title="Nothing here yet"
+          description="Search for a book to add it to this shelf."
+          action={
+            <Link to="/search" className="btn btn-sm">
+              Search for a book
+            </Link>
+          }
+        />
       )}
 
       <div className="book-grid">

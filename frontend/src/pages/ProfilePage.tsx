@@ -47,30 +47,41 @@ export function ProfilePage() {
   return (
     <div className="page">
       <h1>Profile</h1>
-      <p className="muted">
-        {user.totalBooks} book{user.totalBooks === 1 ? '' : 's'} saved
-      </p>
 
-      <form onSubmit={handleSave} className="form">
-        <label>
-          Email
-          <input type="email" value={email ?? ''} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label>
-          Display name
-          <input type="text" value={displayName ?? ''} onChange={(e) => setDisplayName(e.target.value)} />
-        </label>
-        {error && <p className="error">{error}</p>}
-        {message && <p className="status">{message}</p>}
-        <button type="submit" disabled={saving}>
-          {saving ? 'Saving…' : 'Save'}
+      <div className="card" style={{ maxWidth: 480 }}>
+        <div className="stat-row" style={{ marginBottom: '1.25rem' }}>
+          <div className="stat">
+            <span className="stat-value">{user.totalBooks}</span>
+            <span className="stat-label">books saved</span>
+          </div>
+        </div>
+
+        <form onSubmit={handleSave} className="form">
+          <label>
+            Email
+            <input type="email" value={email ?? ''} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label>
+            Display name
+            <input type="text" value={displayName ?? ''} onChange={(e) => setDisplayName(e.target.value)} />
+          </label>
+          {error && <p className="error">{error}</p>}
+          {message && <p className="success">{message}</p>}
+          <button type="submit" className="btn" disabled={saving} style={{ alignSelf: 'flex-start' }}>
+            {saving ? 'Saving…' : 'Save changes'}
+          </button>
+        </form>
+      </div>
+
+      <div className="card" style={{ maxWidth: 480, borderColor: 'var(--danger)' }}>
+        <h2 style={{ marginBottom: '0.4rem' }}>Delete account</h2>
+        <p className="muted" style={{ marginBottom: '0.9rem' }}>
+          Permanently removes your account, saved books, and reading tests. This cannot be undone.
+        </p>
+        <button className="btn btn-danger" onClick={handleDelete}>
+          Delete account
         </button>
-      </form>
-
-      <hr />
-      <button className="danger" onClick={handleDelete}>
-        Delete account
-      </button>
+      </div>
     </div>
   )
 }

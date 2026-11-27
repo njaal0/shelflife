@@ -1,7 +1,14 @@
 import { useState } from 'react'
 import type { BookResponse, BookUpdateRequest, Shelf } from '../api/types'
+import { Icon } from './Icon'
+import { StarRating } from './StarRating'
 
 const SHELVES: Shelf[] = ['want-to-read', 'reading', 'finished']
+const SHELF_LABELS: Record<Shelf, string> = {
+  'want-to-read': 'Want to read',
+  reading: 'Reading',
+  finished: 'Finished',
+}
 
 interface BookCardProps {
   book: BookResponse
@@ -28,21 +35,28 @@ export function BookCard({ book, onUpdate, onDelete }: BookCardProps) {
 
   return (
     <div className="book-card">
-      {book.coverImageUrl && <img src={book.coverImageUrl} alt="" className="book-cover" />}
+      {book.coverImageUrl ? (
+        <img src={book.coverImageUrl} alt="" className="book-cover" />
+      ) : (
+        <div className="book-cover-placeholder">{book.title.charAt(0).toUpperCase()}</div>
+      )}
+
       <div className="book-info">
         <h3>{book.title}</h3>
         {book.authors && book.authors.length > 0 && <p className="muted">{book.authors.join(', ')}</p>}
 
         {!editing ? (
           <>
-            <p>
-              Shelf: <strong>{book.shelf}</strong>
-              {book.rating ? ` · Rating: ${book.rating}/6` : ''}
-            </p>
+            <span className="badge">{SHELF_LABELS[book.shelf]}</span>
+            {book.rating ? <StarRating value={book.rating} size={13} /> : null}
             {book.notes && <p className="muted">{book.notes}</p>}
             <div className="book-actions">
-              <button onClick={() => setEditing(true)}>Edit</button>
-              <button className="danger" onClick={() => onDelete(book.id)}>
+              <button className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>
+                <Icon name="pencil" size={14} />
+                Edit
+              </button>
+              <button className="btn btn-ghost btn-sm" onClick={() => onDelete(book.id)}>
+                <Icon name="trash" size={14} />
                 Remove
               </button>
             </div>
@@ -54,31 +68,26 @@ export function BookCard({ book, onUpdate, onDelete }: BookCardProps) {
               <select value={shelf} onChange={(e) => setShelf(e.target.value as Shelf)}>
                 {SHELVES.map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {SHELF_LABELS[s]}
                   </option>
                 ))}
               </select>
             </label>
             <label>
               Rating
-              <select value={rating} onChange={(e) => setRating(Number(e.target.value))}>
-                <option value={0}>None</option>
-                {[1, 2, 3, 4, 5, 6].map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
+              <StarRating value={rating} onChange={setRating} />
             </label>
             <label>
               Notes
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
             </label>
             <div className="book-actions">
-              <button onClick={handleSave} disabled={saving}>
+              <button className="btn btn-sm" onClick={handleSave} disabled={saving}>
                 {saving ? 'Saving…' : 'Save'}
               </button>
-              <button onClick={() => setEditing(false)}>Cancel</button>
+              <button className="btn btn-secondary btn-sm" onClick={() => setEditing(false)}>
+                Cancel
+              </button>
             </div>
           </div>
         )}

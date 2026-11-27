@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../api/client'
+import { Icon } from '../components/Icon'
 
 export function RegisterPage() {
   const { register } = useAuth()
@@ -27,36 +28,43 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="auth-page">
-      <h1>Create an account</h1>
-      <form onSubmit={handleSubmit} className="form">
-        <label>
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            minLength={8}
-            maxLength={72}
-            required
-          />
-        </label>
-        <label>
-          Display name (optional)
-          <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-        </label>
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={submitting}>
-          {submitting ? 'Creating account…' : 'Create account'}
-        </button>
-      </form>
-      <p>
-        Already have an account? <Link to="/login">Log in</Link>
-      </p>
+    <div className="auth-shell">
+      <div className="auth-card">
+        <div>
+          <span className="brand-mark" style={{ marginBottom: '0.75rem', display: 'inline-flex' }}>
+            <Icon name="book" size={16} />
+          </span>
+          <h1>Create an account</h1>
+        </div>
+        <form onSubmit={handleSubmit} className="form">
+          <label>
+            Email
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={8}
+              maxLength={72}
+              required
+            />
+          </label>
+          <label>
+            Display name (optional)
+            <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+          </label>
+          {error && <p className="error">{error}</p>}
+          <button type="submit" className="btn btn-block" disabled={submitting}>
+            {submitting ? 'Creating account…' : 'Create account'}
+          </button>
+        </form>
+        <p className="auth-footer">
+          Already have an account? <Link to="/login">Log in</Link>
+        </p>
+      </div>
     </div>
   )
 }

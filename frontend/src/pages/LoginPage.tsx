@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../api/client'
+import { Icon } from '../components/Icon'
 
 export function LoginPage() {
   const { login } = useAuth()
@@ -26,25 +27,32 @@ export function LoginPage() {
   }
 
   return (
-    <div className="auth-page">
-      <h1>Log in</h1>
-      <form onSubmit={handleSubmit} className="form">
-        <label>
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        </label>
-        <label>
-          Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </label>
-        {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={submitting}>
-          {submitting ? 'Logging in…' : 'Log in'}
-        </button>
-      </form>
-      <p>
-        No account yet? <Link to="/register">Register</Link>
-      </p>
+    <div className="auth-shell">
+      <div className="auth-card">
+        <div>
+          <span className="brand-mark" style={{ marginBottom: '0.75rem', display: 'inline-flex' }}>
+            <Icon name="book" size={16} />
+          </span>
+          <h1>Welcome back</h1>
+        </div>
+        <form onSubmit={handleSubmit} className="form">
+          <label>
+            Email
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+          </label>
+          <label>
+            Password
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </label>
+          {error && <p className="error">{error}</p>}
+          <button type="submit" className="btn btn-block" disabled={submitting}>
+            {submitting ? 'Logging in…' : 'Log in'}
+          </button>
+        </form>
+        <p className="auth-footer">
+          No account yet? <Link to="/register">Register</Link>
+        </p>
+      </div>
     </div>
   )
 }

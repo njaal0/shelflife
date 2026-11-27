@@ -1,10 +1,17 @@
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { Spinner } from './EmptyState'
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
 
-  if (loading) return <p className="status">Loading…</p>
+  if (loading) {
+    return (
+      <div className="page" style={{ alignItems: 'center', paddingTop: '3rem' }}>
+        <Spinner />
+      </div>
+    )
+  }
   if (!user) return <Navigate to="/login" replace />
 
   return <>{children}</>
