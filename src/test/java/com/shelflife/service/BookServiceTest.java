@@ -200,6 +200,36 @@ class BookServiceTest {
     }
 
     @Test
+    void unscheduleBook_shouldClearStartedAndFinishedDates() {
+        BookEntry existing = BookEntry.builder()
+                .id("book-1")
+                .userId("user-123")
+                .title("Scheduled Book")
+                .startedAt(java.time.LocalDate.of(2026, 1, 1))
+                .finishedAt(java.time.LocalDate.of(2026, 1, 10))
+                .build();
+
+        when(bookEntryRepository.findByIdAndUserId("book-1", "user-123")).thenReturn(Optional.of(existing));
+        when(bookEntryRepository.save(any(BookEntry.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BookResponse result = bookService.unscheduleBook("book-1", "user-123");
+
+        assertNull(result.getStartedAt());
+        assertNull(result.getFinishedAt());
+        verify(userService).assertUserExists("user-123");
+    }
+
+    @Test
+    void unscheduleBook_shouldThrowWhenMissing() {
+        when(bookEntryRepository.findByIdAndUserId("missing", "user-123")).thenReturn(Optional.empty());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> bookService.unscheduleBook("missing", "user-123"));
+
+        assertEquals(404, ex.getStatusCode().value());
+    }
+
+    @Test
     void createBook_shouldRejectDuplicateByIsbn() {
         BookCreateRequest request = BookCreateRequest.builder()
                 .title("Duplicate Book")

@@ -33,6 +33,10 @@ export function deleteBook(id: string): Promise<void> {
   return apiFetch(`/api/books/${id}`, { method: 'DELETE' })
 }
 
+export function unscheduleBook(id: string): Promise<BookResponse> {
+  return apiFetch(`/api/books/${id}/schedule`, { method: 'DELETE' })
+}
+
 export function searchBooks(query: {
   title?: string
   author?: string

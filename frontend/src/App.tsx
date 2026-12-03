@@ -7,6 +7,7 @@ import { RegisterPage } from './pages/RegisterPage'
 import { ShelvesPage } from './pages/ShelvesPage'
 import { SearchPage } from './pages/SearchPage'
 import { ReadingTestPage } from './pages/ReadingTestPage'
+import { CalendarPage } from './pages/CalendarPage'
 import { ProfilePage } from './pages/ProfilePage'
 
 export default function App() {
@@ -38,6 +39,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <ReadingTestPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/calendar"
+            element={
+              <ProtectedRoute>
+                <CalendarPage />
               </ProtectedRoute>
             }
           />

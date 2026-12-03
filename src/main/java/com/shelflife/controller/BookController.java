@@ -77,6 +77,15 @@ public class BookController {
         return bookService.updateBook(id, getUserId(authentication), request);
     }
 
+    @Operation(summary = "Clear a book's reading schedule", description = "Clears the start/finish dates set when scheduling a book on the calendar, taking it off the calendar without changing anything else.")
+    @ApiResponse(responseCode = "200", description = "Schedule cleared")
+    @ApiResponse(responseCode = "401", description = "Missing or invalid bearer token", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @ApiResponse(responseCode = "404", description = "Book not found", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @DeleteMapping("/books/{id}/schedule")
+    public BookResponse unscheduleBook(@PathVariable String id, Authentication authentication) {
+        return bookService.unscheduleBook(id, getUserId(authentication));
+    }
+
     @Operation(summary = "Delete a saved book", description = "Removes a saved book entry from the authenticated user's shelf.")
     @ApiResponse(responseCode = "204", description = "Book deleted")
     @ApiResponse(responseCode = "401", description = "Missing or invalid bearer token", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))

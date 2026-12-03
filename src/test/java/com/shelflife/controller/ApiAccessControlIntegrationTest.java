@@ -233,6 +233,31 @@ class ApiAccessControlIntegrationTest {
     }
 
     @Test
+    void bookUnscheduleEndpoint_shouldEnforceUserScopedAccess() throws Exception {
+        BookResponse unscheduled = BookResponse.builder()
+                .id("book-1")
+                .userId("owner-user")
+                .title("Unscheduled Book")
+                .shelf("reading")
+                .build();
+
+        when(bookService.unscheduleBook("book-1", "owner-user")).thenReturn(unscheduled);
+        when(bookService.unscheduleBook("book-1", "other-user"))
+                .thenThrow(new ResponseStatusException(NOT_FOUND, "Book entry not found"));
+
+        mockMvc.perform(delete("/api/books/book-1/schedule")
+                        .header("Authorization", bearerToken("owner-user")))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/books/book-1/schedule")
+                        .header("Authorization", bearerToken("other-user")))
+                .andExpect(status().isNotFound());
+
+        verify(bookService).unscheduleBook("book-1", "owner-user");
+        verify(bookService).unscheduleBook("book-1", "other-user");
+    }
+
+    @Test
     void readingTestGetEndpoint_shouldEnforceUserScopedAccess() throws Exception {
         ReadingTestResponse ownerTest = ReadingTestResponse.builder()
                 .id("test-1")

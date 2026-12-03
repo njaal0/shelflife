@@ -201,6 +201,25 @@ public class BookService {
     }
 
     /**
+     * Clears a book's reading schedule (start/finish dates), taking it off the calendar.
+     *
+     * <p>A dedicated action rather than {@code updateBook} because a partial update can't
+     * distinguish "clear this field" from "field omitted" — both arrive as {@code null}.
+     *
+     * @param id book-entry identifier
+     * @param userId authenticated principal identifier
+     * @return updated book response payload
+     */
+    public BookResponse unscheduleBook(String id, String userId) {
+        userService.assertUserExists(userId);
+        BookEntry existing = bookEntryRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Book entry not found"));
+        existing.setStartedAt(null);
+        existing.setFinishedAt(null);
+        return toResponse(bookEntryRepository.save(existing));
+    }
+
+    /**
      * Maps a {@link BookEntry} domain object to a {@link BookResponse} DTO.
      *
      * @param entry domain object to map

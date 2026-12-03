@@ -6,6 +6,7 @@ const LINKS = [
   { to: '/shelves', label: 'Shelves', icon: 'shelf' as const },
   { to: '/search', label: 'Add a book', icon: 'search' as const },
   { to: '/reading-test', label: 'Reading test', icon: 'clock' as const },
+  { to: '/calendar', label: 'Calendar', icon: 'calendar' as const },
   { to: '/profile', label: 'Profile', icon: 'user' as const },
 ]
 

@@ -12,6 +12,9 @@ export type IconName =
   | 'plus'
   | 'book'
   | 'check'
+  | 'calendar'
+  | 'chevronLeft'
+  | 'chevronRight'
 
 const PATHS: Record<IconName, string> = {
   shelf: 'M4 19V5M9 19V5M14 19V5m3 0 3 1.2V19l-3-1',
@@ -25,6 +28,9 @@ const PATHS: Record<IconName, string> = {
   plus: 'M12 5v14M5 12h14',
   book: 'M5 19.5V6a2 2 0 0 1 2-2h11.5v15.5H7a2 2 0 0 0-2 2Zm0 0a2 2 0 0 0 2 2h11.5',
   check: 'm5 13 4 4L19 7',
+  calendar: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM4 9h16M8 2v4M16 2v4',
+  chevronLeft: 'M15 18l-6-6 6-6',
+  chevronRight: 'M9 18l6-6-6-6',
 }
 
 export function Icon({
