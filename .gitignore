@@ -29,3 +29,6 @@ replay_pid*
 # Local env overrides
 application-local.yml
 .env
+
+# macOS Finder metadata
+.DS_Store

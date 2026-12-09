@@ -1,7 +1,9 @@
 # ShelfLife — Frontend Handoff Package
 
-This document is the authoritative reference for the ShelfLife REST API. It is generated from
-the live codebase at the end of Phase 5 and reflects all contracts locked in Phases 1–4.
+This document is the authoritative reference for the ShelfLife REST API — the source of
+truth for request/response shapes and error codes. Keep it in sync with the backend as
+endpoints change; don't duplicate its contents elsewhere (the root README links here
+instead of repeating it).
 
 ---
 
@@ -896,38 +898,13 @@ Use the `code` field in error responses for deterministic frontend handling.
 
 ## 9. Environment Variable Reference
 
-### Required in Production
+The backend's environment variables (database connection, JWT secret, token lifetimes,
+Google Books key) are a deployment concern, not a frontend-integration one — see
+[deployment.md](deployment.md) for the full reference.
 
-| Variable                     | Example value                               | Description                                      |
-|------------------------------|---------------------------------------------|--------------------------------------------------|
-| `DATABASE_URL`               | `jdbc:postgresql://db.example.com:5432/shelflife` | PostgreSQL JDBC connection string |
-| `DATABASE_USERNAME`          | `shelflife`                                 | PostgreSQL username                              |
-| `DATABASE_PASSWORD`          | `***`                                       | PostgreSQL password                              |
-| `JWT_SECRET`                 | a random string ≥32 chars                   | HMAC signing secret for access tokens — required, never reuse the local dev value |
-| `APP_CORS_ALLOWED_ORIGINS`   | `https://app.shelflife.example.com`         | Comma-separated list of allowed origins. No wildcards. No localhost. |
-| `GOOGLE_BOOKS_API_KEY`       | `AIza...`                                   | Optional but recommended to avoid anonymous quota limits |
-
-### Optional
-
-| Variable                      | Default | Description               |
-|--------------------------------|---------|----------------------------|
-| `JWT_ACCESS_TOKEN_TTL_MINUTES` | `60`    | Access token lifetime     |
-| `JWT_REFRESH_TOKEN_TTL_DAYS`   | `30`    | Refresh token lifetime    |
-
-### Local Development Overrides
-
-| Variable                     | Default (local profile)          | Description                                    |
-|------------------------------|----------------------------------|------------------------------------------------|
-| `DATABASE_URL`               | `jdbc:postgresql://localhost:5432/shelflife` | Override for a remote dev DB |
-| `DATABASE_USERNAME` / `DATABASE_PASSWORD` | `shelflife` / `shelflife` | Override for a remote dev DB |
-| `APP_CORS_ALLOWED_ORIGINS`   | `http://localhost:3000`          | Override for different frontend dev port        |
-| `GOOGLE_BOOKS_API_KEY`       | _(empty — lower quota)_          | Override to use a key in local development      |
-
-### Variables Not Required in Local Dev
-
-The following are managed by the `local` Spring profile and do not need to be set:
-
-- `JWT_SECRET` (a dev-only insecure default ships in `application-local.yml`)
+The one setting that matters for frontend integration is **`APP_CORS_ALLOWED_ORIGINS`**:
+your dev/prod frontend origin must be in that list, or every request will be blocked by
+CORS before it reaches the API. Locally it defaults to `http://localhost:3000`.
 
 ---
 
