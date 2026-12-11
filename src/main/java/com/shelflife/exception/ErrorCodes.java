@@ -36,4 +36,7 @@ public class ErrorCodes {
 
     // Upstream/service errors
     public static final String GOOGLE_BOOKS_UNAVAILABLE = "GOOGLE_BOOKS_UNAVAILABLE";
+
+    // Rate limiting
+    public static final String RATE_LIMITED = "RATE_LIMITED";
 }

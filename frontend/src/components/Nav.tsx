@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { Icon } from './Icon'
+import { getTheme, setTheme } from '../lib/theme'
 
 const LINKS = [
   { to: '/shelves', label: 'Shelves', icon: 'shelf' as const },
@@ -13,12 +15,19 @@ const LINKS = [
 export function Nav() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [theme, setThemeState] = useState(getTheme)
 
   if (!user) return null
 
   function handleLogout() {
     logout()
     navigate('/login')
+  }
+
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    setThemeState(next)
   }
 
   return (
@@ -42,6 +51,14 @@ export function Nav() {
             </NavLink>
           ))}
         </div>
+        <button
+          className="icon-button"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
+        </button>
         <button className="icon-button" onClick={handleLogout} aria-label="Log out" title="Log out">
           <Icon name="logout" size={18} />
         </button>

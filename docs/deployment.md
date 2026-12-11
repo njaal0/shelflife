@@ -17,10 +17,15 @@ ShelfLife outside the `local` profile. For the API contract itself, see
 
 ## Optional Environment Variables
 
-| Variable                       | Default | Description               |
-|---------------------------------|---------|----------------------------|
-| `JWT_ACCESS_TOKEN_TTL_MINUTES`  | `60`    | Access token lifetime      |
-| `JWT_REFRESH_TOKEN_TTL_DAYS`    | `30`    | Refresh token lifetime     |
+| Variable                              | Default | Description                                         |
+|-----------------------------------------|---------|-------------------------------------------------------|
+| `JWT_ACCESS_TOKEN_TTL_MINUTES`        | `60`    | Access token lifetime                                |
+| `JWT_REFRESH_TOKEN_TTL_DAYS`          | `30`    | Refresh token lifetime                               |
+| `APP_RATE_LIMIT_AUTH_MAX_ATTEMPTS`    | `10`    | Max `/api/auth/login` or `/register` calls per window, per client IP |
+| `APP_RATE_LIMIT_AUTH_WINDOW_SECONDS`  | `60`    | Sliding window length for the above                  |
+
+Rate limiting is tracked in memory per instance — fine for a single-instance deployment, but it
+won't be shared across multiple instances behind a load balancer.
 
 ### Local Development Overrides
 

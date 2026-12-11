@@ -884,6 +884,12 @@ Use the `code` field in error responses for deterministic frontend handling.
 | `INVALID_READING_TEST_STATE` | Test is not in the state required for the requested operation |
 | `DUPLICATE_EMAIL`            | Email address already registered to another user              |
 
+### 429 — Too Many Requests
+
+| Code            | Trigger                                                                 |
+|-----------------|---------------------------------------------------------------------------|
+| `RATE_LIMITED`  | Too many `POST /api/auth/login` or `/register` calls from the same client IP within the window (default 10 per 60s, see [deployment.md](deployment.md)) |
+
 ### 503 — Service Unavailable
 
 | Code                      | Trigger                                         |

@@ -1,5 +1,6 @@
 package com.shelflife.config;
 
+import com.shelflife.filter.AuthRateLimitFilter;
 import com.shelflife.filter.JwtAuthFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -21,7 +22,7 @@ class SecurityConfigTest {
 
     @Test
     void corsConfigurationSource_shouldNormalizeAllowedOrigins() {
-        SecurityConfig config = new SecurityConfig(mock(JwtAuthFilter.class));
+        SecurityConfig config = new SecurityConfig(mock(JwtAuthFilter.class), mock(AuthRateLimitFilter.class));
 
         CorsConfigurationSource source =
                 config.corsConfigurationSource(List.of(" https://app.shelflife.com ", "http://localhost:3000"));
@@ -33,7 +34,7 @@ class SecurityConfigTest {
 
     @Test
     void corsConfigurationSource_shouldRejectWildcardOrigin() {
-        SecurityConfig config = new SecurityConfig(mock(JwtAuthFilter.class));
+        SecurityConfig config = new SecurityConfig(mock(JwtAuthFilter.class), mock(AuthRateLimitFilter.class));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> config.corsConfigurationSource(List.of("*")));
@@ -43,7 +44,7 @@ class SecurityConfigTest {
 
     @Test
     void corsConfigurationSource_shouldRejectBlankOriginList() {
-        SecurityConfig config = new SecurityConfig(mock(JwtAuthFilter.class));
+        SecurityConfig config = new SecurityConfig(mock(JwtAuthFilter.class), mock(AuthRateLimitFilter.class));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> config.corsConfigurationSource(List.of(" ", "")));
@@ -53,7 +54,7 @@ class SecurityConfigTest {
 
     @Test
     void passwordEncoder_shouldHashAndVerifyPasswords() {
-        SecurityConfig config = new SecurityConfig(mock(JwtAuthFilter.class));
+        SecurityConfig config = new SecurityConfig(mock(JwtAuthFilter.class), mock(AuthRateLimitFilter.class));
 
         PasswordEncoder encoder = config.passwordEncoder();
         String hash = encoder.encode("correct-password");

@@ -15,6 +15,8 @@ export type IconName =
   | 'calendar'
   | 'chevronLeft'
   | 'chevronRight'
+  | 'sun'
+  | 'moon'
 
 const PATHS: Record<IconName, string> = {
   shelf: 'M4 19V5M9 19V5M14 19V5m3 0 3 1.2V19l-3-1',
@@ -31,6 +33,8 @@ const PATHS: Record<IconName, string> = {
   calendar: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM4 9h16M8 2v4M16 2v4',
   chevronLeft: 'M15 18l-6-6 6-6',
   chevronRight: 'M9 18l6-6-6-6',
+  sun: 'M12 12m-4,0a4,4 0 1,0 8,0a4,4 0 1,0 -8,0 M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  moon: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z',
 }
 
 export function Icon({
