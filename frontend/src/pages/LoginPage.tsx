@@ -28,21 +28,35 @@ export function LoginPage() {
 
   return (
     <div className="auth-shell">
+      <Link to="/" className="auth-brand">
+        <span className="brand-mark">
+          <Icon name="book" size={20} />
+        </span>
+        ShelfLife
+      </Link>
       <div className="auth-card">
-        <div>
-          <span className="brand-mark" style={{ marginBottom: '0.75rem', display: 'inline-flex' }}>
-            <Icon name="book" size={16} />
-          </span>
-          <h1>Welcome back</h1>
-        </div>
+        <h1>Welcome back</h1>
         <form onSubmit={handleSubmit} className="form">
           <label>
             Email
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoFocus
+            />
           </label>
           <label>
             Password
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
           </label>
           {error && <p className="error">{error}</p>}
           <button type="submit" className="btn btn-block" disabled={submitting}>

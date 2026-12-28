@@ -1,45 +1,45 @@
 /* ---------- Library: bookcase and book panel ---------- */
 
-/* Six muted cloth tones of near-equal lightness, set separately per theme.
-   Ink on cloth stays above 5.5:1 in light and 6.8:1 in dark. */
+/* Six bookcloths, part of the palette the user chose. The ink stays above 5.5:1 on every one. */
 .library {
-  --cloth-sage: #4c6751;
-  --cloth-slate: #4a617a;
-  --cloth-clay: #7b5448;
-  --cloth-ochre: #6d5d3f;
-  --cloth-plum: #715565;
-  --cloth-teal: #41666b;
-  --spine-ink: #f7f1e5;
-  --case-back: #ebe2d0;
-  --case-muted: #665c4a;
-  --wood: #c0a27e;
-  --wood-edge: #a68862;
+  --cloth-moss: #465834;
+  --cloth-inkblue: #3b5272;
+  --cloth-oxblood: #7d393b;
+  --cloth-tobacco: #6c4e14;
+  --cloth-aubergine: #654461;
+  --cloth-bottle: #235755;
+  --spine-ink: #fbf3e4;
+  --spine-rule: rgba(251, 243, 228, 0.5);
+
+  /* The case: flat boards from the shared wood tokens, in front of a nearly flat wall. */
+  --case-back: color-mix(in srgb, var(--wood-light) 42%, var(--surface));
+  --case-lit: color-mix(in srgb, var(--wood-light) 24%, var(--surface));
+  --case-shade: rgba(48, 32, 20, 0.34);
 
   --spine-max: 280px; /* tallest spine, see lib/spine.ts */
-  --headroom: 16px;
-  --plank: 14px;
+  --headroom: 18px;
+  --plank: 10px;
+  --frame: 8px;
+  /* One plank: a line of light on its front edge, then the flat face. */
+  --board: linear-gradient(var(--wood-light) 1px, var(--wood) 1px);
 
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 1rem;
 }
 
 :root[data-theme='dark'] .library {
-  --cloth-sage: #344638;
-  --cloth-slate: #334353;
-  --cloth-clay: #543a32;
-  --cloth-ochre: #4a3f2c;
-  --cloth-plum: #4d3b45;
-  --cloth-teal: #2d4649;
-  --spine-ink: #ddd4c1;
-  --case-back: #1e1a12;
-  --case-muted: #a89d85;
-  --wood: #5a4631;
-  --wood-edge: #433424;
-}
-
-.library h1 {
-  font-size: 1.4rem;
+  --cloth-moss: #3b4b2b;
+  --cloth-inkblue: #324662;
+  --cloth-oxblood: #6b3032;
+  --cloth-tobacco: #5c4310;
+  --cloth-aubergine: #563a53;
+  --cloth-bottle: #1c4948;
+  --spine-ink: #efe4d0;
+  --spine-rule: rgba(239, 228, 208, 0.42);
+  --case-back: color-mix(in srgb, var(--wood-dark) 42%, #150d08);
+  --case-lit: color-mix(in srgb, var(--wood-dark) 82%, #150d08);
+  --case-shade: rgba(0, 0, 0, 0.6);
 }
 
 .library-error {
@@ -52,44 +52,64 @@
 .library-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
+  gap: 1.5rem;
   align-items: start;
 }
 
 /* ---------- Bookcase ---------- */
+/* Real borders, so the top corners meet in a clean mitre. The lowest plank is the base.
+   The light falls once across the whole case, from the top left. */
 .bookcase {
-  border: 10px solid var(--wood-edge);
-  border-bottom-width: 0;
-  border-radius: 6px 6px 2px 2px;
-  background: var(--case-back);
+  border: var(--frame) solid var(--wood);
+  border-top-color: var(--wood-light);
+  border-bottom: 0;
+  background: linear-gradient(115deg, var(--case-lit), var(--case-back) 75%) padding-box;
+  box-shadow: 0 1px 2px var(--case-shade);
+}
+
+/* The tight shadow under the board above. */
+.compartment,
+.bookcase .empty-state {
+  background: linear-gradient(var(--case-shade), transparent) 0 0 / 100% 6px no-repeat padding-box;
 }
 
 .bookcase .empty-state {
+  position: relative;
   border: 0;
-  padding: 2rem 1.25rem 1rem;
+  border-radius: 0;
+  padding: 2rem 1.5rem calc(2rem + var(--plank));
 }
 
-.bookcase .empty-state .muted {
-  color: var(--case-muted);
+/* The board under the prompt. */
+.bookcase .empty-state::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--plank);
+  background: var(--board);
 }
 
 .plank-label {
-  padding: 0.7rem 1rem 0;
-  font-size: 1.05rem;
+  padding: 0.875rem 1rem 0;
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
 .plank-count {
   margin-left: 0.25rem;
   font-family: var(--font-body);
-  font-size: 0.82rem;
-  color: var(--case-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: var(--muted);
 }
 
 .plank-empty {
-  padding: 0.15rem 1rem 0.8rem;
-  border-bottom: var(--plank) solid var(--wood);
-  font-size: 0.88rem;
-  color: var(--case-muted);
+  padding: 0.25rem 1rem calc(1rem + var(--plank));
+  background: var(--board) bottom / 100% var(--plank) no-repeat;
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 
 /* Every line of books is exactly headroom + spine-max + plank tall, so a repeating
@@ -104,18 +124,30 @@
   padding: var(--headroom) 1rem var(--plank);
   background: linear-gradient(
       transparent calc(var(--bay) - var(--plank)),
-      var(--wood) calc(var(--bay) - var(--plank)) calc(var(--bay) - 4px),
-      var(--wood-edge) calc(var(--bay) - 4px)
+      var(--wood-light) calc(var(--bay) - var(--plank)) calc(var(--bay) - var(--plank) + 1px),
+      var(--wood) calc(var(--bay) - var(--plank) + 1px)
     )
     0 0 / 100% var(--bay);
+  isolation: isolate;
+  position: relative;
 }
 
-.cloth-0 { --cloth: var(--cloth-sage); }
-.cloth-1 { --cloth: var(--cloth-slate); }
-.cloth-2 { --cloth: var(--cloth-clay); }
-.cloth-3 { --cloth: var(--cloth-ochre); }
-.cloth-4 { --cloth: var(--cloth-plum); }
-.cloth-5 { --cloth: var(--cloth-teal); }
+/* The shadow each plank casts on the wall below it, so from the second line of books on. */
+.plank-books::before {
+  content: '';
+  position: absolute;
+  inset: var(--bay) 0 0;
+  z-index: -1;
+  background: linear-gradient(var(--case-shade), transparent 6px) 0 0 / 100% var(--bay);
+  pointer-events: none;
+}
+
+.cloth-0 { --cloth: var(--cloth-moss); }
+.cloth-1 { --cloth: var(--cloth-inkblue); }
+.cloth-2 { --cloth: var(--cloth-oxblood); }
+.cloth-3 { --cloth: var(--cloth-tobacco); }
+.cloth-4 { --cloth: var(--cloth-aubergine); }
+.cloth-5 { --cloth: var(--cloth-bottle); }
 
 /* The button itself is vertical, so its width is the height of its text block: the
    browser widens it for every extra title line, with no measuring or font timing. */
@@ -124,17 +156,27 @@
   text-orientation: sideways;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   flex: none;
-  min-width: 54px;
+  min-width: 56px;
   height: var(--spine-height);
   margin: calc(var(--spine-max) - var(--spine-height)) 0 0;
-  padding: 7px 6px 10px;
+  padding: 8px 6px;
   border: 0;
-  border-radius: 3px 3px 1px 1px;
-  background: var(--cloth);
+  border-radius: 0;
+  /* Flat cloth, with a hairline where each board hinges. */
+  background:
+    linear-gradient(
+      90deg,
+      transparent 3px,
+      rgba(0, 0, 0, 0.22) 3px 4px,
+      transparent 4px calc(100% - 4px),
+      rgba(0, 0, 0, 0.22) calc(100% - 4px) calc(100% - 3px),
+      transparent calc(100% - 3px)
+    ),
+    var(--cloth);
   color: var(--spine-ink);
-  box-shadow: inset 1px 0 rgba(255, 255, 255, 0.07), inset -1px 0 rgba(0, 0, 0, 0.16);
+  box-shadow: 1px 0 2px var(--case-shade);
   text-align: start;
   cursor: pointer;
   transition: transform 0.15s ease;
@@ -144,6 +186,7 @@
   transform: translateY(-4px);
 }
 
+/* The rings fit in the 4px between two books, so they never cover a neighbour. */
 .spine[aria-pressed='true'] {
   transform: translateY(-8px);
   outline: 2px solid var(--accent);
@@ -152,29 +195,33 @@
 
 .spine:focus-visible {
   outline: 3px solid var(--fg);
-  outline-offset: 2px;
+  outline-offset: 1px;
   z-index: 1;
 }
 
 .spine-cover {
   flex: none;
-  width: 42px;
+  width: 40px;
   height: 60px;
-  border-radius: 2px;
   object-fit: cover;
 }
 
 :root[data-theme='dark'] .library img {
-  filter: brightness(0.85);
+  filter: brightness(0.88);
 }
 
+/* No cover: plain cloth between two double rules, taking the same room as a cover. */
 .cover-letter {
   writing-mode: horizontal-tb;
-  display: grid;
-  place-items: center;
-  background: rgba(0, 0, 0, 0.16);
-  font-family: var(--font-display);
-  font-size: 1.25rem;
+  background: var(--cloth);
+}
+
+.spine-cover.cover-letter {
+  align-self: stretch;
+  width: auto;
+  margin-inline: -6px;
+  border-block: 3px double var(--spine-rule);
+  background: none;
 }
 
 .spine-title {
@@ -184,15 +231,16 @@
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 22px; /* two lines are as wide as a cover needs, so most spines match */
   overflow-wrap: anywhere;
 }
 
 .spine-author {
   flex: none;
-  max-height: 70px;
+  max-height: 72px;
   font-size: 12.5px;
-  line-height: 1.25;
+  font-weight: 500;
+  line-height: 16px;
   overflow-wrap: anywhere;
 }
 
@@ -220,53 +268,54 @@
 }
 
 .library-panel-body {
-  padding: 1.1rem;
+  padding: 1.25rem;
 }
 
 .panel-close {
-  margin-bottom: 0.9rem;
+  margin-bottom: 1rem;
 }
 
 .panel,
 .panel-section {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.75rem;
 }
 
 .panel {
-  gap: 1rem;
+  gap: 1.25rem;
 }
 
 .panel-head {
   display: flex;
-  gap: 0.9rem;
+  gap: 1rem;
 }
 
 .panel-cover {
   flex: none;
   width: 84px;
   height: 126px;
-  border-radius: 4px;
   object-fit: cover;
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .panel-cover.cover-letter {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 2rem;
+  border: 6px solid var(--cloth);
+  outline: 3px double var(--spine-rule);
+  outline-offset: -9px;
 }
 
 .panel-heading {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.25rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .panel-heading h2 {
-  font-size: 1.2rem;
+  font-size: 1.375rem;
+  font-weight: 600;
 }
 
 .panel-field {
@@ -274,7 +323,7 @@
   flex-direction: column;
   gap: 0.25rem;
   min-width: 0;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--muted);
 }
@@ -284,13 +333,14 @@
 .panel-field textarea {
   width: 100%;
   min-width: 0;
-  padding: 0.45rem 0.55rem;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--bg);
+  padding: 0.4375rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   color: var(--fg);
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .panel-field textarea {
@@ -305,14 +355,14 @@
 .panel-dates {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
+  gap: 0.75rem;
 }
 
 .panel-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
 
 .panel-confirm {
@@ -321,19 +371,16 @@
 
 /* ---------- Compartments: small shelves share a row, big ones fill their own ---------- */
 @media (min-width: 641px) {
-  /* Every compartment brings its own left upright and the case only the right one, so
-     each row starts, divides and ends with exactly one, wherever the rows break. */
+  /* Every compartment brings a left upright, pulled over the one before it. The first in
+     each row slides under the frame, so the uprights are right wherever the rows break. */
   .bookcase {
     display: flex;
     flex-wrap: wrap;
-    border-left-width: 0;
     overflow: hidden;
   }
 
   .bookcase .empty-state {
     flex: 1 0 100%;
-    border-left: 10px solid var(--wood-edge);
-    border-radius: 0;
   }
 
   /* The basis is the width of all its books in one line, which decides what shares a row. */
@@ -342,24 +389,28 @@
     flex-direction: column;
     flex: 1 1 auto;
     min-width: 13rem;
-    max-width: 100%;
-    border-left: 10px solid var(--wood-edge);
+    max-width: calc(100% + var(--frame));
+    margin-left: calc(-1 * var(--frame));
+    border-left: var(--frame) solid var(--wood);
   }
 
   /* Fills the row's height, with a plank that lines up with its neighbours'. */
   .plank-empty {
     flex: 1;
-    padding-bottom: calc(0.8rem + var(--plank));
-    border-bottom: 0;
-    background: linear-gradient(var(--wood) calc(100% - 4px), var(--wood-edge) calc(100% - 4px))
-      bottom / 100% var(--plank) no-repeat;
+  }
+}
+
+/* Room for the nav's second row, which appears somewhere in this range (nav.css). */
+@media (max-width: 899px) {
+  .library-panel {
+    scroll-margin-top: 7.5rem;
   }
 }
 
 /* ---------- Side by side ---------- */
 @media (min-width: 900px) {
   .library-layout-split {
-    grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-columns: minmax(0, 1fr) 336px;
   }
 
   .library-panel {
@@ -381,7 +432,7 @@
 /* ---------- Phones: books stacked flat, panel as a bottom sheet ---------- */
 @media (max-width: 640px) {
   .bookcase {
-    border-width: 6px 6px 0;
+    --frame: 6px;
   }
 
   .plank-label {
@@ -392,21 +443,24 @@
     flex-direction: column;
     flex-wrap: nowrap;
     align-items: stretch;
-    gap: 3px;
-    padding: 0.6rem 0.6rem 0;
-    border-bottom: var(--plank) solid var(--wood);
-    background: none;
+    gap: 2px;
+    padding: 0.625rem 0.5rem var(--plank);
+    background: var(--board) bottom / 100% var(--plank) no-repeat;
+  }
+
+  .plank-books::before {
+    content: none;
   }
 
   .spine {
     writing-mode: horizontal-tb;
-    gap: 0.7rem;
+    gap: 0.75rem;
     width: 100%;
     height: auto;
-    min-height: 58px;
+    min-height: 56px;
     margin: 0;
-    padding: 5px 0.75rem 5px 6px;
-    border-radius: 3px;
+    padding: 4px 0.75rem 4px 8px;
+    background: var(--cloth);
   }
 
   .spine:hover,
@@ -420,8 +474,18 @@
   }
 
   .spine-cover {
-    width: 34px;
+    width: 32px;
     height: 48px;
+  }
+
+  /* The rules turn with the book. */
+  .spine-cover.cover-letter {
+    align-self: stretch;
+    width: 32px;
+    height: auto;
+    margin: -4px 0;
+    border-block: 0;
+    border-inline: 3px double var(--spine-rule);
   }
 
   .spine-author {
@@ -436,7 +500,8 @@
     width: 100%;
     max-height: 88dvh;
     border-width: 1px 0 0;
-    border-radius: 14px 14px 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    box-shadow: var(--shadow-raised);
     overflow-y: auto;
     overscroll-behavior: contain;
   }

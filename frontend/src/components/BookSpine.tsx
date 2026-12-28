@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import type { BookResponse } from '../api/types'
 import { clothClass, spineAuthor, spineHeight, spineId, spineLabel } from '../lib/spine'
 
-/** Cover image, or the title's first letter when there is none or it fails to load. */
+/** Cover image, or a plain cloth cover with ruled lines when there is none or it fails to load. */
 export function BookCover({ book, className }: { book: BookResponse; className: string }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
   const url = book.coverImageUrl
@@ -10,11 +10,7 @@ export function BookCover({ book, className }: { book: BookResponse; className: 
   if (url && url !== failedUrl) {
     return <img src={url} alt="" loading="lazy" className={className} onError={() => setFailedUrl(url)} />
   }
-  return (
-    <span className={`${className} cover-letter`} aria-hidden="true">
-      {book.title.trim().charAt(0).toUpperCase()}
-    </span>
-  )
+  return <span className={`${className} cover-letter ${clothClass(book)}`} aria-hidden="true" />
 }
 
 interface BookSpineProps {

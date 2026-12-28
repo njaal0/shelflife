@@ -11,25 +11,29 @@ A Spring Boot + PostgreSQL backend (this directory) and a React + Vite frontend
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/shelves.png" width="420"><br><sub>Shelves — your rating next to the community average</sub></td>
-    <td align="center"><img src="docs/screenshots/add-a-book.png" width="420"><br><sub>Add a book — search Google Books, see ratings before you add</sub></td>
+    <td align="center"><img src="docs/screenshots/landing.png" alt="Landing page, with a small reading test you can try before signing up" width="420"><br><sub>Landing page, with a small reading test you can try before signing up</sub></td>
+    <td align="center"><img src="docs/screenshots/shelves.png" alt="Library: your books as spines, with details beside the shelf" width="420"><br><sub>Library: your books as spines, with details beside the shelf</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/reading-speed-1.png" width="420"><br><sub>Reading speed test — what it is, how it works</sub></td>
-    <td align="center"><img src="docs/screenshots/reading-speed-2.png" width="420"><br><sub>Reading speed test — live timer</sub></td>
+    <td align="center"><img src="docs/screenshots/shelves-dark.png" alt="Library in the dark theme" width="420"><br><sub>Library in the dark theme</sub></td>
+    <td align="center"><img src="docs/screenshots/add-a-book.png" alt="Add a book from the search box on any page" width="420"><br><sub>Add a book from the search box on any page</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/calendar.png" width="420"><br><sub>Calendar — schedule a book from your reading-test estimate</sub></td>
-    <td align="center"><img src="docs/screenshots/profile.png" width="420"><br><sub>Profile</sub></td>
+    <td align="center"><img src="docs/screenshots/reading-speed-1.png" alt="Reading speed test: how it works" width="420"><br><sub>Reading speed test: how it works</sub></td>
+    <td align="center"><img src="docs/screenshots/reading-speed-2.png" alt="Reading speed test: the clock runs while you read" width="420"><br><sub>Reading speed test: the clock runs while you read</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/calendar.png" alt="Calendar: schedule a book from your reading estimate" width="420"><br><sub>Calendar: schedule a book from your reading estimate</sub></td>
+    <td align="center"><img src="docs/screenshots/profile.png" alt="Profile" width="420"><br><sub>Profile</sub></td>
   </tr>
 </table>
 
 ## Features
 
 - **Book Search**: Public Google Books search by title, author, publisher, year, or ISBN
-- **Reading Shelves**: Organize books across "Want to Read", "Reading", and "Finished"
+- **Library**: One bookcase with "Reading", "Want to read", and "Finished" shelves; pick a spine to rate it, add notes, or set dates
 - **Ratings**: Rate a book 1-5 stars; see the community average and distribution across every user who's saved it
-- **Reading Speed Planner**: A short timed test calibrates your words-per-minute, then estimates how long your saved books will take
+- **Reading Speed Planner**: A short timed test calibrates your words-per-minute, then estimates how long the books you pick will take
 - **Reading Calendar**: Schedule a book onto a month calendar using that estimate; see it as a continuous span from start to finish
 - **User Profiles**: Email/password accounts with JWT auth and profile management
 

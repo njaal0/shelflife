@@ -25,3 +25,16 @@ export function dailyPlanDaysForBook(test: ReadingTestResponse | null, bookId: s
   const days = test.bookPlans.find((p) => p.bookEntryId === bookId)?.estimatedDaysAtDailyReading
   return days == null ? null : Math.max(1, Math.ceil(days))
 }
+
+/** Rough reading time in words, such as "about 6 hours". */
+export function describeHours(hours: number): string {
+  const rounded = Math.round(hours)
+  if (rounded < 1) return 'less than an hour'
+  return `about ${rounded} hour${rounded === 1 ? '' : 's'}`
+}
+
+/** Minutes per day as typed by the user, or null when it is not a whole number that fits in a day. */
+export function parseDailyMinutes(text: string): number | null {
+  const minutes = Number(text)
+  return Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440 ? minutes : null
+}

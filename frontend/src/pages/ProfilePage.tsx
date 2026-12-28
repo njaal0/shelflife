@@ -17,6 +17,8 @@ export function ProfilePage() {
 
   if (!user) return null
 
+  const savedBooks = booksLoading || booksError ? user.totalBooks : books.length
+
   async function handleSave(e: FormEvent) {
     e.preventDefault()
     setError(null)
@@ -51,12 +53,12 @@ export function ProfilePage() {
       <h1>Profile</h1>
 
       <div className="profile-cards">
-        <div className="card">
-          <div className="stat-row" style={{ marginBottom: '1.25rem' }}>
-            <div className="stat">
-              <span className="stat-value">{booksLoading || booksError ? user.totalBooks : books.length}</span>
-              <span className="stat-label">books saved</span>
-            </div>
+        <section className="profile-section">
+          <div>
+            <h2>Account</h2>
+            <p className="muted">
+              {savedBooks} {savedBooks === 1 ? 'book' : 'books'} saved
+            </p>
           </div>
 
           <form onSubmit={handleSave} className="form">
@@ -70,21 +72,23 @@ export function ProfilePage() {
             </label>
             {error && <p className="error">{error}</p>}
             {message && <p className="success">{message}</p>}
-            <button type="submit" className="btn" disabled={saving} style={{ alignSelf: 'flex-start' }}>
+            <button type="submit" className="btn" disabled={saving}>
               {saving ? 'Saving…' : 'Save changes'}
             </button>
           </form>
-        </div>
+        </section>
 
-        <div className="card" style={{ borderColor: 'var(--danger)' }}>
-          <h2 style={{ marginBottom: '0.4rem' }}>Delete account</h2>
-          <p className="muted" style={{ marginBottom: '0.9rem' }}>
-            Permanently removes your account, saved books, and reading tests. This cannot be undone.
-          </p>
+        <section className="profile-section">
+          <div>
+            <h2>Delete account</h2>
+            <p className="muted">
+              Permanently removes your account, saved books, and reading tests. This cannot be undone.
+            </p>
+          </div>
           <button className="btn btn-danger" onClick={handleDelete}>
             Delete account
           </button>
-        </div>
+        </section>
       </div>
     </div>
   )

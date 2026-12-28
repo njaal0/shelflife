@@ -1,11 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import * as readingTestsApi from '../api/readingTests'
-import type { BookResponse, ReadingTestResponse } from '../api/types'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { BookResponse } from '../api/types'
 import { useBooks } from '../books/BooksContext'
 import { BookPanel } from '../components/BookPanel'
 import { Bookshelf } from '../components/Bookshelf'
 import { EmptyState, Spinner } from '../components/EmptyState'
-import { latestCompletedTest } from '../lib/readingEstimate'
+import { ReadingSpeedCard } from '../components/ReadingSpeedCard'
 import { spineId } from '../lib/spine'
 import './library.css'
 
@@ -38,7 +37,6 @@ export function ShelvesPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [retrying, setRetrying] = useState(false)
-  const [latestTest, setLatestTest] = useState<ReadingTestResponse | null>(null)
   const [openedByKeyboard, setOpenedByKeyboard] = useState(false)
 
   const isPhone = useMediaQuery(PHONE)
@@ -52,21 +50,6 @@ export function ShelvesPage() {
   // Pin the default, so moving it to another shelf doesn't swap the panel to a different book.
   if (selected && selected.id !== selectedId) setSelectedId(selected.id)
   const hasBooks = selected !== undefined
-
-  useEffect(() => {
-    let cancelled = false
-    readingTestsApi
-      .listTests(0, 20)
-      .then((page) => {
-        if (!cancelled) setLatestTest(latestCompletedTest(page.content))
-      })
-      .catch(() => {
-        // Estimates are a convenience; dates can still be entered by hand.
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   // One <dialog> serves both layouts, so drafts survive rotating a phone: a modal sheet
   // on phones, a plain in-page panel elsewhere. The `open` attribute is set directly
@@ -123,7 +106,7 @@ export function ShelvesPage() {
     <div className="library">
       <h1>Your library</h1>
 
-      {loading && <Spinner />}
+      {loading ? <Spinner /> : <ReadingSpeedCard />}
 
       {error && (
         <div className="error library-error" role="alert">
@@ -183,12 +166,7 @@ export function ShelvesPage() {
                 >
                   {isPhone ? 'Close' : 'Back to shelves'}
                 </button>
-                <BookPanel
-                  key={selected.id}
-                  book={selected}
-                  latestTest={latestTest}
-                  onRemoved={handleRemoved}
-                />
+                <BookPanel key={selected.id} book={selected} onRemoved={handleRemoved} />
               </div>
             </dialog>
           )}
