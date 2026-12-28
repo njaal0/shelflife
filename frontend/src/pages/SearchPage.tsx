@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import * as booksApi from '../api/books'
 import { ApiError } from '../api/client'
+import { useAddSearchResult } from '../books/useAddSearchResult'
 import { EmptyState, Spinner } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
 import { RatingSummary } from '../components/RatingSummary'
@@ -13,8 +14,7 @@ export function SearchPage() {
   const [results, setResults] = useState<BookSearchResult[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
-  const [addedIds, setAddedIds] = useState<Set<string>>(new Set())
-  const [addError, setAddError] = useState<string | null>(null)
+  const { add, addError, clearAddError, ready, isOwned, isPending } = useAddSearchResult()
 
   async function handleSearch(e: FormEvent) {
     e.preventDefault()
@@ -23,7 +23,7 @@ export function SearchPage() {
       return
     }
     setError(null)
-    setAddError(null)
+    clearAddError()
     setSearching(true)
     try {
       setResults(await booksApi.searchBooks({ title, author, isbn }))
@@ -31,25 +31,6 @@ export function SearchPage() {
       setError(err instanceof ApiError ? err.message : 'Search is temporarily unavailable. Try again shortly.')
     } finally {
       setSearching(false)
-    }
-  }
-
-  async function handleAdd(result: BookSearchResult) {
-    setAddError(null)
-    try {
-      await booksApi.createBook({
-        googleBookId: result.googleBookId ?? undefined,
-        isbn: result.isbn ?? undefined,
-        title: result.title,
-        authors: result.authors ?? undefined,
-        coverImageUrl: result.coverImageUrl ?? undefined,
-        shelf: 'want-to-read',
-      })
-      if (result.googleBookId) {
-        setAddedIds((prev) => new Set(prev).add(result.googleBookId!))
-      }
-    } catch (err) {
-      setAddError(err instanceof ApiError ? err.message : 'Could not add that book.')
     }
   }
 
@@ -76,7 +57,8 @@ export function SearchPage() {
 
       <div className="book-grid">
         {results?.map((result) => {
-          const added = result.googleBookId ? addedIds.has(result.googleBookId) : false
+          const added = isOwned(result)
+          const pending = isPending(result)
           return (
             <div className="book-card" key={result.googleBookId ?? result.title}>
               {result.coverImageUrl ? (
@@ -89,12 +71,18 @@ export function SearchPage() {
                 {result.authors && <p className="muted">{result.authors.join(', ')}</p>}
                 {result.publisher && <p className="muted">{result.publisher}</p>}
                 <RatingSummary googleBookId={result.googleBookId} />
-                <button className="btn btn-sm" onClick={() => handleAdd(result)} disabled={added}>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => add(result, 'want-to-read')}
+                  disabled={added || pending || !ready}
+                >
                   {added ? (
                     <>
                       <Icon name="check" size={14} />
                       Added
                     </>
+                  ) : pending ? (
+                    'Adding…'
                   ) : (
                     'Add to Want to Read'
                   )}

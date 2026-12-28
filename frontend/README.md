@@ -22,7 +22,8 @@ root) — Postgres needs to be running too.
 - `src/api/` — typed fetch wrappers for every backend endpoint (`client.ts` handles the access
   token, silent refresh-on-401, and typed `ApiError`s; one file per resource)
 - `src/auth/AuthContext.tsx` — current user, login/register/logout, token storage
-- `src/components/` — `ProtectedRoute`, `Nav`, `BookCard`
+- `src/books/BooksContext.tsx` — the user's saved books, shared across pages and the nav search
+- `src/components/` — shared UI; `Nav` holds the two main links, `NavSearch` (quick add) and `AccountMenu`
 - `src/pages/` — one file per route
 
 ## Scripts

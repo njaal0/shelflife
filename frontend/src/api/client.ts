@@ -23,6 +23,17 @@ export function clearTokens(): void {
   localStorage.removeItem(REFRESH_TOKEN_KEY)
 }
 
+/** The user id an access token was issued to, or null when it can't be read. */
+export function tokenUserId(token: string | null): string | null {
+  const payload = token?.split('.')[1]
+  if (!payload) return null
+  try {
+    return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/'))).sub ?? null
+  } catch {
+    return null
+  }
+}
+
 export class ApiError extends Error {
   code: string
   status: number
@@ -63,8 +74,20 @@ async function refreshAccessToken(): Promise<boolean> {
 
   if (!response.ok) return false
 
-  storeTokens(await response.json())
+  const tokens: AuthResponse = await response.json()
+  // Logged out or switched user meanwhile, so these tokens are no longer wanted.
+  if (getRefreshToken() !== refreshToken) return false
+  storeTokens(tokens)
   return true
+}
+
+// Refresh tokens are single-use, so requests that expire together must share one refresh.
+let refreshInFlight: Promise<boolean> | null = null
+function refreshOnce(): Promise<boolean> {
+  refreshInFlight ??= refreshAccessToken().finally(() => {
+    refreshInFlight = null
+  })
+  return refreshInFlight
 }
 
 interface RequestOptions {
@@ -75,18 +98,15 @@ interface RequestOptions {
 
 /**
  * Calls the ShelfLife API. Attaches the access token unless `auth: false`.
- * On a 401 (and only once per call) it tries a silent refresh and retries;
- * if that also fails, it clears tokens and notifies the registered handler.
+ * On a 401 (and only once per call) it retries with a refreshed token, never as a
+ * different user; if the refresh fails, it clears tokens and notifies the registered handler.
  */
 export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, auth = true } = options
 
-  const doFetch = () => {
+  const doFetch = (token: string | null) => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-    if (auth) {
-      const token = getAccessToken()
-      if (token) headers.Authorization = `Bearer ${token}`
-    }
+    if (token) headers.Authorization = `Bearer ${token}`
     return fetch(`${BASE_URL}${path}`, {
       method,
       headers,
@@ -94,15 +114,22 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     })
   }
 
-  let response = await doFetch()
+  const sentToken = auth ? getAccessToken() : null
+  let response = await doFetch(sentToken)
 
   if (response.status === 401 && auth) {
-    const refreshed = await refreshAccessToken()
-    if (refreshed) {
-      response = await doFetch()
-    } else {
-      clearTokens()
-      unauthorizedHandler?.()
+    // A different stored token means another request already refreshed it, or the user changed.
+    let canRetry = getAccessToken() !== sentToken
+    if (!canRetry) {
+      canRetry = (await refreshOnce()) || getAccessToken() !== sentToken
+      if (!canRetry) {
+        clearTokens()
+        unauthorizedHandler?.()
+      }
+    }
+    const token = getAccessToken()
+    if (canRetry && token && (!sentToken || tokenUserId(token) === tokenUserId(sentToken))) {
+      response = await doFetch(token)
     }
   }
 

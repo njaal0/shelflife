@@ -142,7 +142,7 @@ hr {
 
 /* ---------- Layout ---------- */
 .container {
-  max-width: 960px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 2rem 1.25rem 4rem;
 }
@@ -151,6 +151,13 @@ hr {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+}
+
+/* Keeps the reading test's passage at about 70 characters a line. */
+.page-reading {
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
 }
 
 .page-header {
@@ -436,6 +443,18 @@ button:not([class]) {
   text-align: center;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+/* ---------- Profile ---------- */
+.profile-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.profile-cards .form {
+  max-width: none;
 }
 
 /* ---------- Feedback ---------- */
@@ -738,13 +757,14 @@ button:not([class]) {
   align-items: center;
   gap: 0.4rem;
   padding: 0.4rem 0.75rem;
-  border-radius: 99px;
+  border-radius: 1.1rem;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--fg);
   font-size: 0.85rem;
   cursor: pointer;
   user-select: none;
+  overflow-wrap: anywhere;
 }
 
 .chip.selected {
@@ -759,6 +779,7 @@ button:not([class]) {
 
 /* ---------- Reading test ---------- */
 .prompt-card {
+  margin: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);
@@ -824,12 +845,30 @@ button:not([class]) {
 }
 
 /* ---------- Reading-test intro ---------- */
-.intro-card {
-  max-width: 520px;
+.intro-card,
+.intro-lead {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 1rem;
+}
+
+@media (min-width: 800px) {
+  .intro-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 1.25rem 3rem;
+    padding: 2rem;
+  }
+
+  .intro-card .steps-list {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .intro-card .btn {
+    justify-self: start;
+  }
 }
 
 .intro-icon {
@@ -915,7 +954,8 @@ button:not([class]) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
   padding: 0.7rem 0;
   border-bottom: 1px solid var(--border);
 }
@@ -925,13 +965,17 @@ button:not([class]) {
 }
 
 .plan-row-title {
+  flex: 1 1 12rem;
   font-weight: 500;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .plan-row-meta {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  max-width: 100%;
   color: var(--muted);
   font-size: 0.85rem;
   flex-shrink: 0;
@@ -1113,6 +1157,7 @@ button:not([class]) {
   font-weight: 500;
   flex: 1;
   min-width: 120px;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Responsive ---------- */
