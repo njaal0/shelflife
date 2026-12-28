@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import * as booksApi from '../api/books'
 import * as readingTestsApi from '../api/readingTests'
 import { ApiError } from '../api/client'
+import { useBooks } from '../books/BooksContext'
 import { Icon } from '../components/Icon'
 import { Spinner } from '../components/EmptyState'
 import { addDays, buildMonthGrid, isSameDay, parseDateKey, startOfMonth, toDateKey, WEEKDAY_LABELS } from '../lib/date'
-import type { BookResponse, ReadingTestResponse } from '../api/types'
+import { estimatedDaysForBook, latestCompletedTest } from '../lib/readingEstimate'
+import type { ReadingTestResponse } from '../api/types'
 
 // Fixed (not theme-reactive) so the white chip text always has good contrast —
 // var(--amber) in particular turns too light in dark mode for that to hold.
@@ -19,43 +20,35 @@ interface ScheduledBook {
   endKey: string
 }
 
-function estimatedDaysFor(test: ReadingTestResponse, planIndex: number): number {
-  const plan = test.bookPlans[planIndex]
-  if (test.status === 'SCORED' && plan.estimatedDaysAtDailyReading != null) {
-    return plan.estimatedDaysAtDailyReading
-  }
-  return plan.estimatedDays ?? 1
-}
-
 export function CalendarPage() {
+  const { books, loading: booksLoading, error: booksError, reload, updateBook, unscheduleBook } = useBooks()
   const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()))
-  const [books, setBooks] = useState<BookResponse[]>([])
   const [latestTest, setLatestTest] = useState<ReadingTestResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [testsLoading, setTestsLoading] = useState(true)
+  const [testsFailed, setTestsFailed] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const [selectedPlanBookId, setSelectedPlanBookId] = useState('')
   const [startDateInput, setStartDateInput] = useState(() => toDateKey(new Date()))
   const [scheduling, setScheduling] = useState(false)
 
-  useEffect(() => {
-    reload()
-  }, [])
+  const loadTests = useCallback(
+    () =>
+      readingTestsApi
+        .listTests(0, 20)
+        .then((testsPage) => {
+          setLatestTest(latestCompletedTest(testsPage.content))
+          setTestsFailed(false)
+        })
+        .catch(() => setTestsFailed(true))
+        .finally(() => setTestsLoading(false)),
+    [],
+  )
 
-  function reload() {
-    setLoading(true)
-    return Promise.all([
-      booksApi.getAllShelves(0, 100),
-      readingTestsApi.listTests(0, 20),
-    ])
-      .then(([booksPage, testsPage]) => {
-        setBooks(booksPage.content)
-        const recent = testsPage.content.find((t) => t.status === 'SUBMITTED' || t.status === 'SCORED')
-        setLatestTest(recent ?? null)
-      })
-      .catch(() => setError('Could not load your calendar.'))
-      .finally(() => setLoading(false))
-  }
+  useEffect(() => {
+    void loadTests()
+  }, [loadTests])
 
   useEffect(() => {
     if (latestTest && latestTest.bookPlans.length > 0 && !selectedPlanBookId) {
@@ -77,10 +70,14 @@ export function CalendarPage() {
 
   const weeks = useMemo(() => buildMonthGrid(monthStart), [monthStart])
 
-  const selectedPlanIndex = latestTest?.bookPlans.findIndex((p) => p.bookEntryId === selectedPlanBookId) ?? -1
-  const previewDays =
-    latestTest && selectedPlanIndex >= 0 ? Math.max(1, Math.ceil(estimatedDaysFor(latestTest, selectedPlanIndex))) : null
+  const previewDays = estimatedDaysForBook(latestTest, selectedPlanBookId)
   const previewEndKey = previewDays != null ? toDateKey(addDays(parseDateKey(startDateInput), previewDays - 1)) : null
+
+  async function handleRetry() {
+    setRetrying(true)
+    await Promise.all([booksError && reload(), testsFailed && loadTests()])
+    setRetrying(false)
+  }
 
   async function handleSchedule(e: FormEvent) {
     e.preventDefault()
@@ -88,8 +85,7 @@ export function CalendarPage() {
     setError(null)
     setScheduling(true)
     try {
-      await booksApi.updateBook(selectedPlanBookId, { startedAt: startDateInput, finishedAt: previewEndKey })
-      await reload()
+      await updateBook(selectedPlanBookId, { startedAt: startDateInput, finishedAt: previewEndKey })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not schedule that book.')
     } finally {
@@ -100,20 +96,36 @@ export function CalendarPage() {
   async function handleUnschedule(bookId: string) {
     setError(null)
     try {
-      await booksApi.unscheduleBook(bookId)
-      await reload()
+      await unscheduleBook(bookId)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not remove that book from the calendar.')
     }
   }
 
-  if (loading) return <Spinner />
+  if (booksLoading || testsLoading) return <Spinner />
 
   const monthLabel = monthStart.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
 
   return (
     <div className="page">
-      <h1>Reading calendar</h1>
+      <div className="page-header" style={{ justifyContent: 'flex-start' }}>
+        <h1>Reading calendar</h1>
+        {!testsFailed && (
+          <Link to="/reading-test" className="chip">
+            {latestTest?.wordsPerMinute != null
+              ? `${Math.round(latestTest.wordsPerMinute)} wpm · Retake`
+              : 'Set your reading speed'}
+          </Link>
+        )}
+      </div>
+      {(booksError || testsFailed) && (
+        <div className="error library-error" role="alert">
+          <span>Could not load your calendar.</span>
+          <button className="btn btn-secondary btn-sm" onClick={handleRetry} disabled={retrying}>
+            {retrying ? 'Trying…' : 'Try again'}
+          </button>
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
 
       <div className="calendar-layout">

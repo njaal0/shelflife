@@ -1,83 +1,199 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import * as booksApi from '../api/books'
-import { BookCard } from '../components/BookCard'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import * as readingTestsApi from '../api/readingTests'
+import type { BookResponse, ReadingTestResponse } from '../api/types'
+import { useBooks } from '../books/BooksContext'
+import { BookPanel } from '../components/BookPanel'
+import { Bookshelf } from '../components/Bookshelf'
 import { EmptyState, Spinner } from '../components/EmptyState'
-import { Icon } from '../components/Icon'
-import type { BookResponse, BookUpdateRequest, Shelf } from '../api/types'
+import { latestCompletedTest } from '../lib/readingEstimate'
+import { spineId } from '../lib/spine'
+import './library.css'
 
-const FILTERS: Array<{ label: string; value: Shelf | 'all' }> = [
-  { label: 'All', value: 'all' },
-  { label: 'Want to read', value: 'want-to-read' },
-  { label: 'Reading', value: 'reading' },
-  { label: 'Finished', value: 'finished' },
-]
+// Keep in step with the breakpoints in library.css.
+const PHONE = '(max-width: 640px)'
+const SIDE_BY_SIDE = '(min-width: 900px)'
+
+function useMediaQuery(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const media = window.matchMedia(query)
+      media.addEventListener('change', onChange)
+      return () => media.removeEventListener('change', onChange)
+    },
+    () => window.matchMedia(query).matches,
+  )
+}
+
+/** The first book being read, otherwise the first book on the shelves. */
+function defaultBook(books: BookResponse[]): BookResponse | undefined {
+  return (
+    books.find((b) => b.shelf === 'reading') ??
+    books.find((b) => b.shelf === 'want-to-read') ??
+    books[0]
+  )
+}
 
 export function ShelvesPage() {
-  const [filter, setFilter] = useState<Shelf | 'all'>('all')
-  const [books, setBooks] = useState<BookResponse[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const { books, loading, error, reload } = useBooks()
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [retrying, setRetrying] = useState(false)
+  const [latestTest, setLatestTest] = useState<ReadingTestResponse | null>(null)
+  const [openedByKeyboard, setOpenedByKeyboard] = useState(false)
+
+  const isPhone = useMediaQuery(PHONE)
+  const sideBySide = useMediaQuery(SIDE_BY_SIDE)
+  const panelRef = useRef<HTMLDialogElement>(null)
+  const backdropPressed = useRef(false)
+  const clickedByKeyboard = useRef(false)
+  const lastPickedId = useRef<string | null>(null)
+
+  const selected = books.find((b) => b.id === selectedId) ?? defaultBook(books)
+  // Pin the default, so moving it to another shelf doesn't swap the panel to a different book.
+  if (selected && selected.id !== selectedId) setSelectedId(selected.id)
+  const hasBooks = selected !== undefined
 
   useEffect(() => {
-    setLoading(true)
-    setError(null)
-    const fetchBooks = filter === 'all' ? booksApi.getAllShelves() : booksApi.getShelf(filter)
-    fetchBooks
-      .then((page) => setBooks(page.content))
-      .catch(() => setError('Could not load your shelves.'))
-      .finally(() => setLoading(false))
-  }, [filter])
+    let cancelled = false
+    readingTestsApi
+      .listTests(0, 20)
+      .then((page) => {
+        if (!cancelled) setLatestTest(latestCompletedTest(page.content))
+      })
+      .catch(() => {
+        // Estimates are a convenience; dates can still be entered by hand.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
-  async function handleUpdate(id: string, update: BookUpdateRequest) {
-    const updated = await booksApi.updateBook(id, update)
-    setBooks((prev) => prev.map((b) => (b.id === id ? updated : b)))
+  // One <dialog> serves both layouts, so drafts survive rotating a phone: a modal sheet
+  // on phones, a plain in-page panel elsewhere. The `open` attribute is set directly
+  // because show() would steal focus.
+  useLayoutEffect(() => {
+    const panel = panelRef.current
+    if (!panel) return
+    const isModal = panel.matches(':modal')
+    if (isPhone && sheetOpen) {
+      if (!isModal) {
+        panel.removeAttribute('open')
+        panel.showModal()
+      }
+      return
+    }
+    if (isModal) panel.close()
+    panel.toggleAttribute('open', !isPhone)
+  }, [isPhone, sheetOpen, hasBooks])
+
+  function focusSpine() {
+    if (selected) document.getElementById(spineId(selected.id))?.focus()
   }
 
-  async function handleDelete(id: string) {
-    await booksApi.deleteBook(id)
-    setBooks((prev) => prev.filter((b) => b.id !== id))
+  function handleSelect(id: string) {
+    lastPickedId.current = id
+    setSelectedId(id)
+    setOpenedByKeyboard(clickedByKeyboard.current)
+    if (isPhone) {
+      setSheetOpen(true)
+    } else if (!sideBySide) {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      panelRef.current?.focus({ preventScroll: true })
+      panelRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+    } else if (clickedByKeyboard.current) {
+      panelRef.current?.focus({ preventScroll: true })
+    }
+  }
+
+  function handleRemoved(id: string) {
+    // The user may have moved on to another book while this one was being removed.
+    if (lastPickedId.current !== null && lastPickedId.current !== id) return
+    lastPickedId.current = null
+    setSheetOpen(false)
+    if (!isPhone) panelRef.current?.focus({ preventScroll: true })
+  }
+
+  async function handleRetry() {
+    setRetrying(true)
+    await reload()
+    setRetrying(false)
   }
 
   return (
-    <div className="page">
-      <div className="page-header">
-        <h1>Your shelves</h1>
-        <Link to="/search" className="btn btn-secondary">
-          <Icon name="plus" size={15} />
-          Add a book
-        </Link>
-      </div>
-
-      <div className="segmented">
-        {FILTERS.map((f) => (
-          <button key={f.value} className={filter === f.value ? 'active' : ''} onClick={() => setFilter(f.value)}>
-            {f.label}
-          </button>
-        ))}
-      </div>
+    <div className="library">
+      <h1>Your library</h1>
 
       {loading && <Spinner />}
-      {error && <p className="error">{error}</p>}
 
-      {!loading && !error && books.length === 0 && (
-        <EmptyState
-          icon="shelf"
-          title="Nothing here yet"
-          description="Search for a book to add it to this shelf."
-          action={
-            <Link to="/search" className="btn btn-sm">
-              Search for a book
-            </Link>
-          }
-        />
+      {error && (
+        <div className="error library-error" role="alert">
+          <span>{error}</span>
+          <button className="btn btn-secondary btn-sm" onClick={handleRetry} disabled={retrying}>
+            {retrying ? 'Trying…' : 'Try again'}
+          </button>
+        </div>
       )}
 
-      <div className="book-grid">
-        {books.map((book) => (
-          <BookCard key={book.id} book={book} onUpdate={handleUpdate} onDelete={handleDelete} />
-        ))}
-      </div>
+      {!loading && (hasBooks || !error) && (
+        <div
+          className={`library-layout${hasBooks ? ' library-layout-split' : ''}`}
+          onClickCapture={(e) => {
+            clickedByKeyboard.current = e.detail === 0
+          }}
+        >
+          <Bookshelf
+            books={books}
+            selectedId={selected?.id ?? null}
+            onSelect={handleSelect}
+            prompt={
+              !hasBooks && (
+                <EmptyState
+                  icon="search"
+                  title="Your bookcase is ready for its first book"
+                  description="Use the search box at the top of the page to find a book and add it here."
+                />
+              )
+            }
+          />
+
+          {selected && (
+            <dialog
+              ref={panelRef}
+              className="library-panel"
+              aria-label="Book details"
+              tabIndex={-1}
+              onClose={() => {
+                setSheetOpen(false)
+                if (isPhone) focusSpine()
+              }}
+              // Both press and release must be on the backdrop, so dragging a text
+              // selection out of the notes box doesn't close the sheet.
+              onPointerDown={(e) => {
+                backdropPressed.current = e.target === e.currentTarget
+              }}
+              onClick={(e) => {
+                if (isPhone && backdropPressed.current && e.target === e.currentTarget) setSheetOpen(false)
+              }}
+            >
+              <div className="library-panel-body">
+                <button
+                  type="button"
+                  className={`btn btn-secondary btn-sm panel-close${openedByKeyboard ? ' panel-close-visible' : ''}`}
+                  onClick={() => (isPhone ? setSheetOpen(false) : focusSpine())}
+                >
+                  {isPhone ? 'Close' : 'Back to shelves'}
+                </button>
+                <BookPanel
+                  key={selected.id}
+                  book={selected}
+                  latestTest={latestTest}
+                  onRemoved={handleRemoved}
+                />
+              </div>
+            </dialog>
+          )}
+        </div>
+      )}
     </div>
   )
 }

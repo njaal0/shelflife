@@ -11,9 +11,14 @@ export function RatingSummary({ googleBookId }: { googleBookId?: string | null }
   useEffect(() => {
     if (!googleBookId) return
     let cancelled = false
-    booksApi.getRatingSummary(googleBookId).then((result) => {
-      if (!cancelled) setSummary(result)
-    })
+    booksApi
+      .getRatingSummary(googleBookId)
+      .then((result) => {
+        if (!cancelled) setSummary(result)
+      })
+      .catch(() => {
+        // Other readers' ratings are an extra; leave them out.
+      })
     return () => {
       cancelled = true
     }

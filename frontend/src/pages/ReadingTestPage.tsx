@@ -129,7 +129,7 @@ export function ReadingTestPage() {
   if (loading) return <Spinner />
 
   return (
-    <div className="page">
+    <div className={`page${test?.status === 'IN_PROGRESS' ? ' page-reading' : ''}`}>
       <h1>Reading speed test</h1>
       {error && <p className="error">{error}</p>}
 
@@ -165,14 +165,16 @@ export function ReadingTestPage() {
 function IntroScreen({ onStart, starting }: { onStart: () => void; starting: boolean }) {
   return (
     <div className="card intro-card fade-in">
-      <div className="intro-icon">
-        <Icon name="clock" size={26} />
+      <div className="intro-lead">
+        <div className="intro-icon">
+          <Icon name="clock" size={26} />
+        </div>
+        <h2>Find your reading speed</h2>
+        <p className="muted">
+          A quick, one-time calibration. We'll use it to turn your saved books' page counts into real "how long will
+          this take me" estimates.
+        </p>
       </div>
-      <h2>Find your reading speed</h2>
-      <p className="muted">
-        A quick, one-time calibration. We'll use it to turn your saved books' page counts into real "how long will
-        this take me" estimates.
-      </p>
 
       <ol className="steps-list">
         {STEPS.map((step, index) => (
