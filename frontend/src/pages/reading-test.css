@@ -1,0 +1,312 @@
+/* ---------- Reading test page ---------- */
+/* One column for every step, so nothing shifts between them. */
+.reading-test {
+  width: 100%;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.reading-stage:focus {
+  outline: none;
+}
+
+.reading-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.reading-retry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.reading-test .card {
+  padding: 1.5rem;
+}
+
+/* ---------- Intro ---------- */
+.test-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.test-intro h2 {
+  font-size: 1.625rem;
+}
+
+.test-steps {
+  width: 100%;
+  margin: 1rem 0;
+  padding: 0;
+  border-bottom: 1px solid var(--border);
+  counter-reset: step;
+  list-style: none;
+}
+
+.test-steps li {
+  position: relative;
+  padding: 0.75rem 0 0.75rem 2.5rem;
+  border-top: 1px solid var(--border);
+  counter-increment: step;
+}
+
+.test-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.5rem;
+}
+
+/* ---------- Passage and clock ---------- */
+.test-sheet {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.test-passage {
+  max-width: 34.5rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem;
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  line-height: 1.65;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+.test-sheet .timer-bar {
+  position: sticky;
+  bottom: 0;
+  flex-wrap: nowrap;
+  padding: 0.75rem 1.5rem calc(0.75rem + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.test-passage + .timer-bar {
+  border-top: 1px solid var(--border-strong);
+}
+
+.test-clock {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.test-clock strong {
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* ---------- Book picker ---------- */
+.book-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.book-picker-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  width: 100%;
+}
+
+.book-picker-warning {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-hover);
+  font-size: 0.875rem;
+}
+
+.book-picker fieldset {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.book-picker legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.book-picker-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.book-picker-bar .muted {
+  margin-right: auto;
+}
+
+.book-picker-list {
+  max-height: 21rem;
+  overflow-y: auto;
+  border-block: 1px solid var(--border);
+}
+
+.book-picker-list label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.5rem 0.25rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.book-picker-list label + label {
+  border-top: 1px solid var(--border);
+}
+
+.book-picker-list label:hover {
+  background: var(--surface-hover);
+}
+
+.book-picker-list input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* ---------- Results ---------- */
+.result-figures {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  margin: 0;
+  border-block: 1px solid var(--fg);
+}
+
+.result-figures > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 1rem;
+}
+
+.result-figures > div:first-child {
+  padding-left: 0;
+}
+
+.result-figures > div + div {
+  border-left: 1px solid var(--border);
+}
+
+.result-figures dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.result-figures dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.result-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.result-table :is(th, td) {
+  padding: 0.75rem 0 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  vertical-align: baseline;
+}
+
+.result-table :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.result-table thead th {
+  padding-block: 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.result-table tbody th {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.result-table td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .reading-test .card {
+    padding: 1rem;
+  }
+
+  /* The sheet runs from edge to edge, like the page of a book. */
+  .test-sheet {
+    margin-inline: -1.25rem;
+    border-inline: 0;
+    border-radius: 0;
+  }
+
+  .test-passage {
+    padding: 1.5rem 1.25rem;
+    font-size: 1.125rem;
+  }
+
+  .test-sheet .timer-bar {
+    padding-inline: 1.25rem;
+    border-radius: 0;
+  }
+
+  .result-figures > div {
+    padding: 0.75rem;
+  }
+
+  .result-figures dd {
+    font-size: 1.5rem;
+  }
+
+  .result-table :is(th, td) {
+    padding-left: 0.75rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .test-sheet {
+    margin-inline: -1rem;
+  }
+
+  .test-passage,
+  .test-sheet .timer-bar {
+    padding-inline: 1rem;
+  }
+}

@@ -1,80 +1,67 @@
 /* ---------- Design tokens ---------- */
+/* PALETTE CHOSEN BY THE USER: do not change these colours. "Sharper" is about shape only:
+   crisp outlines, near-square corners, flat surfaces, tight shadows.
+   initTheme() always sets data-theme. */
 :root {
-  --bg: #f7f3ec;
-  --surface: #ffffff;
-  --surface-hover: #fbf9f4;
-  --border: #e3dac8;
-  --fg: #241f16;
-  --muted: #7a6f5c;
-  --accent: #3c5a44;
-  --accent-fg: #ffffff;
-  --accent-soft: #e4ebe3;
-  --amber: #b5651d;
-  --amber-soft: #f4e3cf;
-  --danger: #a13d2c;
-  --danger-soft: #f6e1db;
-  --shadow: 0 1px 2px rgba(36, 31, 22, 0.04), 0 4px 16px rgba(36, 31, 22, 0.06);
-  --radius: 10px;
-  --font-display: 'Fraunces', Georgia, serif;
+  --bg: #f5ecdf;
+  --surface: #fffaf2;
+  --surface-hover: #fbf1e2;
+  --border: #dfcdb4;
+  --border-strong: #997751; /* edges of controls: 3:1 on --bg and --surface */
+  --fg: #2e1f14;
+  --muted: #6f5943;
+  --accent: #96481c;
+  --accent-fg: #fff8ee;
+  --accent-soft: #f2dec6;
+  --amber: #8f5508;
+  --amber-soft: #f6e2bd;
+  --danger: #a1242f;
+  --danger-soft: #f7dcd9;
+
+  --wood: #b98a5c;
+  --wood-light: #cfa678;
+  --wood-dark: #8f6239;
+  --bg-lit: #f3dec3; /* --bg where the light falls; opaque, so the gradient doesn't band */
+  --glow: rgba(224, 138, 60, 0.2);
+  --glow-soft: rgba(224, 138, 60, 0.1);
+  --edge-light: transparent;
+
+  --shadow: 0 1px 2px rgba(74, 44, 20, 0.06);
+  --shadow-raised: 0 1px 2px rgba(74, 44, 20, 0.08), 0 12px 28px rgba(74, 44, 20, 0.14);
+  --radius: 4px;
+  --radius-sm: 3px;
+  --lit: inset 0 1px var(--edge-light);
+  --focus: 2px solid var(--accent);
+  --font-display: 'Source Serif 4', Georgia, serif;
   --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #18160f;
-    --surface: #221f16;
-    --surface-hover: #2a271c;
-    --border: #3a3426;
-    --fg: #efe9da;
-    --muted: #a89d85;
-    --accent: #83ab8d;
-    --accent-fg: #11201a;
-    --accent-soft: #223029;
-    --amber: #d79b55;
-    --amber-soft: #3a2c1a;
-    --danger: #d98f7b;
-    --danger-soft: #3a2420;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.35);
-    color-scheme: dark;
-  }
-}
-
-/* Explicit user choice (persisted in localStorage, set via the nav toggle) overrides
-   prefers-color-scheme — the attribute selector outranks the plain :root/media rules above. */
-:root[data-theme='light'] {
-  --bg: #f7f3ec;
-  --surface: #ffffff;
-  --surface-hover: #fbf9f4;
-  --border: #e3dac8;
-  --fg: #241f16;
-  --muted: #7a6f5c;
-  --accent: #3c5a44;
-  --accent-fg: #ffffff;
-  --accent-soft: #e4ebe3;
-  --amber: #b5651d;
-  --amber-soft: #f4e3cf;
-  --danger: #a13d2c;
-  --danger-soft: #f6e1db;
-  --shadow: 0 1px 2px rgba(36, 31, 22, 0.04), 0 4px 16px rgba(36, 31, 22, 0.06);
-  color-scheme: light;
-}
-
 :root[data-theme='dark'] {
-  --bg: #18160f;
-  --surface: #221f16;
-  --surface-hover: #2a271c;
-  --border: #3a3426;
-  --fg: #efe9da;
-  --muted: #a89d85;
-  --accent: #83ab8d;
-  --accent-fg: #11201a;
-  --accent-soft: #223029;
-  --amber: #d79b55;
-  --amber-soft: #3a2c1a;
-  --danger: #d98f7b;
-  --danger-soft: #3a2420;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 16px rgba(0, 0, 0, 0.35);
+  --bg: #1a120d;
+  --surface: #261b14;
+  --surface-hover: #30231a;
+  --border: #453427;
+  --border-strong: #866d56;
+  --fg: #f3e6d3;
+  --muted: #b8a28a;
+  --accent: #e39a52;
+  --accent-fg: #2a1506;
+  --accent-soft: #3d2817;
+  --amber: #e8b04b;
+  --amber-soft: #3b2a14;
+  --danger: #e98f7d;
+  --danger-soft: #42221c;
+
+  --wood: #6a4629;
+  --wood-light: #855a36;
+  --wood-dark: #432b19;
+  --bg-lit: #3a2314;
+  --glow: rgba(240, 142, 58, 0.2);
+  --glow-soft: rgba(240, 142, 58, 0.09);
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 36px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }
 
@@ -96,25 +83,38 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* A trace of light from above. A fixed layer of its own, so scrolling never repaints it. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(color-mix(in srgb, var(--bg-lit) 35%, var(--bg)), var(--bg) 40rem);
+}
+
 h1,
 h2,
 h3 {
   font-family: var(--font-display);
   font-weight: 500;
   line-height: 1.2;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
   margin: 0;
 }
 
 h1 {
-  font-size: 1.75rem;
+  font-size: 2rem;
+  line-height: 1.15;
 }
 
 h2 {
-  font-size: 1.3rem;
+  font-size: 1.375rem;
 }
 
 h3 {
-  font-size: 1.05rem;
+  font-size: 1.125rem;
 }
 
 p {
@@ -128,6 +128,13 @@ a {
 
 a:hover {
   text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+/* Zero specificity, so a component can still set its own ring. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--focus);
+  outline-offset: 2px;
 }
 
 hr {
@@ -150,14 +157,7 @@ hr {
 .page {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-}
-
-/* Keeps the reading test's passage at about 70 characters a line. */
-.page-reading {
-  width: 100%;
-  max-width: 40rem;
-  margin-inline: auto;
+  gap: 1.5rem;
 }
 
 .page-header {
@@ -182,8 +182,7 @@ hr {
   align-items: center;
   padding: 0.85rem 1.5rem;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(6px);
+  background: var(--surface);
 }
 
 .brand {
@@ -191,24 +190,24 @@ hr {
   align-items: center;
   gap: 0.5rem;
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
   color: var(--fg);
 }
 
 .brand-mark {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: var(--accent);
-  color: var(--accent-fg);
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
 }
 
-.nav-right {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
+.brand-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .nav-links {
@@ -221,21 +220,21 @@ hr {
   align-items: center;
   gap: 0.4rem;
   padding: 0.45rem 0.7rem;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 0.9rem;
   font-weight: 500;
 }
 
 .nav-link:hover {
-  background: var(--accent-soft);
+  background: var(--surface-hover);
   text-decoration: none;
   color: var(--fg);
 }
 
 .nav-link.active {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--surface-hover);
+  color: var(--fg);
 }
 
 .nav-link span {
@@ -254,7 +253,7 @@ hr {
   justify-content: center;
   width: 2.1rem;
   height: 2.1rem;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   border: none;
@@ -262,7 +261,7 @@ hr {
 }
 
 .icon-button:hover {
-  background: var(--accent-soft);
+  background: var(--surface-hover);
   color: var(--fg);
 }
 
@@ -271,71 +270,78 @@ button {
   font-family: inherit;
 }
 
-.btn {
+/* Primary by default. The class-less fallback covers any button not using .btn. */
+.btn,
+button:not([class]) {
+  --btn-bg: var(--accent);
+  --btn-hover: color-mix(in srgb, var(--accent) 88%, var(--fg));
+
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  background: var(--accent);
+  background: var(--btn-bg);
   color: var(--accent-fg);
   border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 0.55rem 1rem;
-  font-size: 0.92rem;
-  font-weight: 600;
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
   cursor: pointer;
-  transition: opacity 0.15s ease, transform 0.05s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   white-space: nowrap;
 }
 
-.btn:hover {
-  opacity: 0.92;
+.btn:hover,
+button:not([class]):hover {
+  background: var(--btn-hover);
+  text-decoration: none;
 }
 
-.btn:active {
-  transform: translateY(1px);
+.btn:active,
+button:not([class]):active {
+  background: color-mix(in srgb, var(--btn-hover) 88%, var(--fg));
 }
 
-.btn:disabled {
-  opacity: 0.5;
+.btn:disabled:disabled,
+button:not([class]):disabled {
+  background: var(--surface-hover);
+  color: var(--muted);
+  border-color: var(--border);
   cursor: default;
 }
 
 .btn-secondary {
-  background: var(--surface);
-  color: var(--fg);
-  border-color: var(--border);
-}
+  --btn-bg: var(--surface);
+  --btn-hover: var(--surface-hover);
 
-.btn-secondary:hover {
-  background: var(--surface-hover);
-  opacity: 1;
+  color: var(--fg);
+  border-color: var(--border-strong);
 }
 
 .btn-ghost {
-  background: transparent;
+  --btn-bg: transparent;
+  --btn-hover: var(--surface-hover);
+
   color: var(--muted);
-  border-color: transparent;
 }
 
-.btn-ghost:hover {
-  background: var(--accent-soft);
+.btn-ghost:hover:not(:disabled) {
   color: var(--fg);
-  opacity: 1;
 }
 
 .btn-danger {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
+  --btn-bg: transparent;
+  --btn-hover: var(--danger-soft);
 
-.btn-danger:hover {
-  opacity: 0.85;
+  color: var(--danger);
+  border-color: var(--danger);
 }
 
 .btn-sm {
-  padding: 0.35rem 0.7rem;
-  font-size: 0.82rem;
+  padding: 0.3125rem 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .btn-block {
@@ -343,18 +349,8 @@ button {
 }
 
 .btn-lg {
-  padding: 0.75rem 1.5rem;
+  padding: 0.6875rem 1.5rem;
   font-size: 1rem;
-}
-
-/* Un-styled default <button> fallback for anything not using .btn */
-button:not([class]) {
-  background: var(--accent);
-  color: var(--accent-fg);
-  border: none;
-  border-radius: 8px;
-  padding: 0.5rem 1rem;
-  cursor: pointer;
 }
 
 /* ---------- Forms ---------- */
@@ -368,18 +364,25 @@ button:not([class]) {
 .form label {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.85rem;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--muted);
+  min-width: 0;
+}
+
+/* Selects would otherwise grow to fit their longest option. */
+.form label :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
 }
 
 .form input,
 .form select,
 .form textarea {
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  padding: 0.5625rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   font-size: 0.95rem;
   font-family: inherit;
   background: var(--surface);
@@ -389,7 +392,7 @@ button:not([class]) {
 .form input:focus,
 .form select:focus,
 .form textarea:focus {
-  outline: 2px solid var(--accent);
+  outline: var(--focus);
   outline-offset: 1px;
 }
 
@@ -401,77 +404,123 @@ button:not([class]) {
 }
 
 .form-row input {
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  padding: 0.5625rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   font-size: 0.95rem;
+  font-family: inherit;
   background: var(--surface);
   color: var(--fg);
   flex: 1;
   min-width: 140px;
 }
 
-/* Auth pages */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* Auth pages: one left-aligned column, set directly on the page. */
 .auth-shell {
   display: flex;
-  justify-content: center;
-  padding-top: 2.5rem;
+  flex-direction: column;
+  gap: 3rem;
+  width: 100%;
+  max-width: 360px;
+  margin-inline: auto;
+  padding-block: clamp(1rem, 10vh, 7rem) 1.5rem;
+}
+
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.5rem;
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+.auth-brand:hover {
+  text-decoration: none;
 }
 
 .auth-card {
-  width: 100%;
-  max-width: 380px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 2rem;
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
-}
-
-.auth-card h1 {
-  text-align: center;
+  gap: 1.75rem;
 }
 
 .auth-card .form {
   max-width: none;
+  gap: 1.25rem;
+}
+
+.auth-card .btn-block {
+  margin-top: 0.25rem;
+  padding-block: 0.6875rem;
 }
 
 .auth-footer {
-  text-align: center;
-  font-size: 0.9rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
   color: var(--muted);
 }
 
-/* ---------- Profile ---------- */
+/* ---------- Profile: ruled sections, with what each is about beside its controls ---------- */
 .profile-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: 1.25rem;
-  align-items: start;
+  max-width: 56rem;
+  border-bottom: 1px solid var(--border);
 }
 
-.profile-cards .form {
+.profile-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem 3rem;
+  padding-block: 2rem;
+  border-top: 1px solid var(--border);
+}
+
+.profile-section .muted {
+  margin-top: 0.5rem;
+}
+
+.profile-section .form {
   max-width: none;
+}
+
+.profile-section .btn {
+  justify-self: start;
+  align-self: start;
+}
+
+@media (min-width: 700px) {
+  .profile-section {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
 }
 
 /* ---------- Feedback ---------- */
 .error {
   color: var(--danger);
   background: var(--danger-soft);
-  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: var(--radius-sm);
   padding: 0.5rem 0.75rem;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 
 .success {
-  color: var(--accent);
-  background: var(--accent-soft);
-  border-radius: 7px;
+  color: var(--fg);
+  background: var(--surface-hover);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   padding: 0.5rem 0.75rem;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 
 .status {
@@ -480,7 +529,7 @@ button:not([class]) {
 
 .muted {
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 
 .spinner {
@@ -503,54 +552,28 @@ button:not([class]) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
   text-align: center;
-  padding: 3rem 1.5rem;
-  border: 1px dashed var(--border);
+  padding: 2.25rem 1.5rem;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--muted);
 }
 
 .empty-state-icon {
-  width: 52px;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--muted);
+}
+
+.empty-state-icon svg {
+  display: block;
 }
 
 .empty-state-title {
-  font-weight: 600;
-  color: var(--fg);
-}
-
-/* ---------- Segmented filter ---------- */
-.segmented {
-  display: inline-flex;
-  padding: 0.2rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  gap: 0.15rem;
-  flex-wrap: wrap;
-}
-
-.segmented button {
-  background: transparent;
-  color: var(--muted);
-  border: none;
-  border-radius: 7px;
-  padding: 0.4rem 0.85rem;
-  font-size: 0.85rem;
+  font-family: var(--font-display);
+  font-size: 1.375rem;
   font-weight: 500;
-  cursor: pointer;
-}
-
-.segmented button.active {
-  background: var(--accent);
-  color: var(--accent-fg);
+  line-height: 1.25;
+  color: var(--fg);
 }
 
 /* ---------- Book cards ---------- */
@@ -567,14 +590,12 @@ button:not([class]) {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1rem;
-  box-shadow: var(--shadow);
 }
 
 .book-cover {
   width: 56px;
   height: 84px;
   object-fit: cover;
-  border-radius: 5px;
   flex-shrink: 0;
   background: var(--accent-soft);
 }
@@ -582,12 +603,12 @@ button:not([class]) {
 .book-cover-placeholder {
   width: 56px;
   height: 84px;
-  border-radius: 5px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: linear-gradient(160deg, var(--accent-soft), var(--border));
-  color: var(--accent);
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--muted);
   font-family: var(--font-display);
   font-size: 1.4rem;
 }
@@ -610,17 +631,12 @@ button:not([class]) {
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  padding: 0.15rem 0.55rem;
-  border-radius: 99px;
+  padding: 0.0625rem 0.375rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
   font-size: 0.75rem;
-  font-weight: 600;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.badge-amber {
-  background: var(--amber-soft);
-  color: var(--amber);
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .book-actions {
@@ -646,8 +662,8 @@ button:not([class]) {
 .book-edit select,
 .book-edit textarea {
   padding: 0.4rem 0.55rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   font-family: inherit;
   font-size: 0.88rem;
   background: var(--bg);
@@ -693,11 +709,11 @@ button:not([class]) {
   padding: 0.6rem 0.7rem;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
 }
 
 .rating-summary-empty {
-  font-style: italic;
+  font-style: normal;
 }
 
 .rating-summary-header {
@@ -719,6 +735,7 @@ button:not([class]) {
 }
 
 .rating-bar-row {
+  font-variant-numeric: tabular-nums;
   display: grid;
   grid-template-columns: 1.6rem 1fr 1.4rem;
   align-items: center;
@@ -728,211 +745,40 @@ button:not([class]) {
 }
 
 .rating-bar-track {
-  height: 5px;
+  height: 4px;
   background: var(--border);
-  border-radius: 3px;
-  overflow: hidden;
 }
 
 .rating-bar-fill {
   display: block;
   height: 100%;
   background: var(--amber);
-  border-radius: 3px;
 }
 
 .rating-bar-count {
   text-align: right;
 }
 
-/* ---------- Checkbox list (reading test book picker) ---------- */
-.chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.75rem;
-  border-radius: 1.1rem;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--fg);
-  font-size: 0.85rem;
-  cursor: pointer;
-  user-select: none;
-  overflow-wrap: anywhere;
-}
-
-.chip.selected {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.chip input {
-  display: none;
-}
-
 /* ---------- Reading test ---------- */
-.prompt-card {
-  margin: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius);
-  padding: 1.25rem 1.5rem;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  line-height: 1.6;
-  box-shadow: var(--shadow);
-}
-
-.timer-display {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  font-family: var(--font-display);
-  font-size: 2.5rem;
-}
-
-.timer-display span {
-  font-size: 1rem;
-  color: var(--muted);
-  font-family: var(--font-body);
-}
 
 .timer-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
   flex-wrap: wrap;
-  padding: 1rem 1.25rem;
+  padding: 0.75rem 1.25rem;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--surface);
-  transition: border-color 0.2s ease, background 0.2s ease;
-}
-
-.timer-bar-live {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.recording-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--danger);
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.4;
-    transform: scale(0.82);
-  }
-}
-
-/* ---------- Reading-test intro ---------- */
-.intro-card,
-.intro-lead {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1rem;
-}
-
-@media (min-width: 800px) {
-  .intro-card {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto 1fr;
-    gap: 1.25rem 3rem;
-    padding: 2rem;
-  }
-
-  .intro-card .steps-list {
-    grid-area: 1 / 2 / span 2;
-  }
-
-  .intro-card .btn {
-    justify-self: start;
-  }
-}
-
-.intro-icon {
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.steps-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  width: 100%;
-}
-
-.steps-list li {
-  display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
-}
-
-.steps-list p {
-  margin-top: 0.15rem;
-}
-
-.step-number {
-  flex-shrink: 0;
-  width: 1.6rem;
-  height: 1.6rem;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-fg);
-  font-family: var(--font-display);
-  font-size: 0.85rem;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.fade-in {
-  animation: fadeIn 0.25s ease-out;
+  transition: border-color 0.2s ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fade-in,
-  .recording-dot {
-    animation: none;
+
+  .btn,
+  .timer-bar {
+    transition: none;
   }
 }
 
@@ -940,69 +786,7 @@ button:not([class]) {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 1.25rem;
-  box-shadow: var(--shadow);
-}
-
-.plan-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.plan-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.3rem 1rem;
-  padding: 0.7rem 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.plan-row:last-child {
-  border-bottom: none;
-}
-
-.plan-row-title {
-  flex: 1 1 12rem;
-  font-weight: 500;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.plan-row-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem 1rem;
-  max-width: 100%;
-  color: var(--muted);
-  font-size: 0.85rem;
-  flex-shrink: 0;
-}
-
-.stat-row {
-  display: flex;
-  gap: 1.5rem;
-  flex-wrap: wrap;
-}
-
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.stat-value {
-  font-family: var(--font-display);
-  font-size: 1.4rem;
-}
-
-.stat-label {
-  font-size: 0.78rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  padding: 1.5rem;
 }
 
 /* ---------- Calendar ---------- */
@@ -1029,13 +813,18 @@ button:not([class]) {
 .calendar-nav {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
 }
 
+/* The month on the left, its controls together on the right. */
 .calendar-nav h2 {
   flex: 1;
-  text-align: center;
+  order: -1;
+}
+
+.calendar-nav .btn {
+  margin-left: 0.5rem;
 }
 
 .calendar-grid {
@@ -1048,17 +837,13 @@ button:not([class]) {
 .calendar-weekday-row {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 
 .calendar-weekday {
   padding: 0.5rem;
-  text-align: center;
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
   color: var(--muted);
 }
 
@@ -1072,12 +857,13 @@ button:not([class]) {
 }
 
 .calendar-day {
-  min-height: 4.5rem;
-  padding: 0.35rem;
+  min-height: 5.5rem;
+  padding-bottom: 0.375rem;
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  align-items: flex-start;
+  gap: 0.25rem;
   min-width: 0;
 }
 
@@ -1085,46 +871,46 @@ button:not([class]) {
   border-right: none;
 }
 
-.calendar-day-outside {
+.calendar-day:nth-child(n + 6) {
+  background: color-mix(in srgb, var(--surface-hover) 50%, var(--surface));
+}
+
+.calendar-day.calendar-day-outside {
   background: var(--bg);
-  opacity: 0.5;
 }
 
 .calendar-day-number {
-  font-size: 0.78rem;
+  margin: 0.25rem 0.25rem 0;
+  min-width: 1.5rem;
+  padding-inline: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5rem;
+  color: var(--fg);
+}
+
+.calendar-day-outside .calendar-day-number {
   color: var(--muted);
-  font-family: var(--font-display);
 }
 
 .calendar-day-today .calendar-day-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.4rem;
-  height: 1.4rem;
-  border-radius: 50%;
+  border-radius: 2px;
   background: var(--accent);
   color: var(--accent-fg);
-}
-
-.calendar-day-events {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.calendar-event,
-.calendar-event-spacer {
-  height: 1.05rem;
-  border-radius: 4px;
-  font-size: 0.65rem;
+  text-align: center;
 }
 
 .calendar-event {
-  display: flex;
-  align-items: center;
-  padding: 0 0.3rem;
+  height: 1.25rem;
+  font-size: 0.75rem;
+}
+
+.calendar-event {
+  padding: 0 0.5rem;
+  line-height: 1.25rem;
   color: #fff;
+  font-weight: 500;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1142,14 +928,13 @@ button:not([class]) {
 .scheduled-list li {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.25rem 0.6rem;
   flex-wrap: wrap;
 }
 
 .scheduled-dot {
   width: 10px;
   height: 10px;
-  border-radius: 50%;
   flex-shrink: 0;
 }
 
@@ -1161,31 +946,71 @@ button:not([class]) {
 }
 
 /* ---------- Responsive ---------- */
+/* The schedule form wraps above the calendar here, so it takes the full width. */
+@media (max-width: 820px) {
+  .schedule-card {
+    flex-basis: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .schedule-card .form {
+    max-width: none;
+  }
+}
+
+@media (min-width: 560px) and (max-width: 820px) {
+  .schedule-card .form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+
+  .schedule-card .form .btn {
+    grid-column: 2;
+  }
+}
+
+/* 16px stops iOS zooming in when a field is focused. */
+@media (max-width: 640px) {
+  .form input,
+  .form select,
+  .form textarea,
+  .form-row input {
+    font-size: 1rem;
+  }
+}
+
 @media (max-width: 480px) {
   .container {
-    padding: 1.25rem 1rem 3rem;
+    padding: 1.5rem 1rem 3rem;
   }
 
   .nav {
     padding: 0.75rem 1rem;
   }
 
-  .auth-card {
-    padding: 1.5rem;
-  }
-
   .calendar-day {
-    min-height: 3.2rem;
-    padding: 0.2rem;
+    min-height: 3.5rem;
+    padding-bottom: 0.25rem;
   }
 
   .calendar-weekday {
-    font-size: 0.6rem;
-    padding: 0.35rem 0.1rem;
+    font-size: 0.6875rem;
+    padding: 0.375rem 0.25rem;
   }
 
-  .calendar-event,
-  .calendar-event-spacer {
-    height: 0.85rem;
+  .calendar-day-number {
+    margin: 0.125rem 0.125rem 0;
+  }
+
+  .calendar-event {
+    height: 1rem;
+    font-size: 0.6875rem;
+    line-height: 1rem;
+  }
+
+  .calendar-event {
+    padding: 0 0.25rem;
   }
 }

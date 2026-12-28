@@ -80,10 +80,6 @@ export function AccountMenu({ user }: { user: UserResponse }) {
             <Icon name="user" size={16} />
             Profile
           </Link>
-          <Link to="/reading-test" className="account-item">
-            <Icon name="clock" size={16} />
-            Reading speed test
-          </Link>
           <button type="button" className="account-item" onClick={toggleTheme}>
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
             {theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}

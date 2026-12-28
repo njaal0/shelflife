@@ -1,24 +1,58 @@
 /* Loaded after index.css, so these rules refine its .nav styles. */
 
+/* The bar lines up with .container below it. */
 .nav {
   justify-content: flex-start;
-  gap: 0.75rem 1.25rem;
-  padding: 0.6rem 1.5rem;
+  gap: 0 1.5rem;
+  min-height: 56px;
+  padding: 0 max(1.25rem, calc((100% - 1200px) / 2 + 1.25rem));
+  background: var(--surface);
+  backdrop-filter: none;
 }
 
-.nav-links .nav-link span {
-  display: inline;
+/* The sticky bar's height, and 8px for the focus ring of a control right below it. */
+:root {
+  --below-nav: 64px;
 }
 
-.nav-link:focus-visible,
-.account-button:focus-visible,
-.account-item:focus-visible,
-.nav-search-footer:focus-visible,
-.nav-search-shelf:focus-visible,
-.nav-search-result:focus-visible,
-.nav-search-add .btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* Keeps a control that gets focus clear of the bar. Not scroll-padding on html, as focus in
+   the bar would then scroll the page to the top. */
+:where(.nav ~ main :is(a, button, input, select, textarea, summary, [tabindex])) {
+  scroll-margin-top: var(--below-nav);
+}
+
+/* In a date field Chrome scrolls to the focused part, which sits inside the field's padding. */
+.nav ~ main ::-webkit-datetime-edit-day-field,
+.nav ~ main ::-webkit-datetime-edit-month-field,
+.nav ~ main ::-webkit-datetime-edit-year-field,
+.nav ~ main ::-webkit-calendar-picker-indicator {
+  scroll-margin-top: calc(var(--below-nav) + 12px);
+}
+
+/* The current tab is a line on the bar's own bottom edge. */
+.nav-links {
+  align-self: stretch;
+  gap: 1.5rem;
+}
+
+.nav-link {
+  position: relative;
+  padding: 0;
+  border-radius: 0;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  background: none;
+  color: var(--fg);
+}
+
+.nav-link.active::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--accent);
 }
 
 .nav-visually-hidden {
@@ -35,7 +69,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  max-width: 460px;
+  max-width: 400px;
   margin-left: auto;
 }
 
@@ -46,7 +80,7 @@
 
 .nav-search-form svg {
   position: absolute;
-  left: 0.7rem;
+  left: 0.75rem;
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
@@ -55,39 +89,35 @@
 .nav-search-input {
   display: block;
   width: 100%;
-  padding: 0.5rem 0.7rem 0.5rem 2.2rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
+  height: 36px;
+  padding: 0 0.5rem 0 2.25rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   color: var(--fg);
   font-family: inherit;
-  font-size: 0.9rem;
-}
-
-.nav-search-input::placeholder {
-  color: var(--muted);
-  opacity: 1;
+  font-size: 0.875rem;
 }
 
 .nav-search-input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 0;
 }
 
 .nav-search-panel,
 .account-panel {
   position: absolute;
-  top: calc(100% + 0.5rem);
+  top: calc(100% + 0.25rem);
   right: 0;
   z-index: 1;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-raised);
 }
 
+/* Can be wider than the box, so a title fits next to its shelf and Add button. */
 .nav-search-panel {
-  left: 0;
+  width: max(100%, 26rem);
   max-height: min(34rem, calc(100vh - 6rem));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -96,14 +126,14 @@
 /* Sticky, so a failed add is visible however far the results are scrolled. */
 .nav-search-panel .error {
   position: sticky;
-  top: 0.6rem;
-  margin: 0.6rem;
+  top: 0.5rem;
+  margin: 0.5rem;
 }
 
 .nav-search-message {
-  padding: 0.9rem;
+  padding: 1rem;
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 
 .nav-search-results {
@@ -114,10 +144,10 @@
 
 .nav-search-result {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.2rem 0.75rem;
-  padding: 0.6rem 0.9rem;
+  gap: 0.25rem 0.75rem;
+  padding: 0.75rem;
   border-bottom: 1px solid var(--border);
 }
 
@@ -126,9 +156,9 @@
 }
 
 .nav-search-cover {
-  width: 36px;
-  height: 54px;
-  border-radius: 4px;
+  width: 32px;
+  height: 48px;
+  border-radius: 1px;
   object-fit: cover;
   background: var(--accent-soft);
 }
@@ -136,9 +166,9 @@
 .nav-search-cover-letter {
   display: grid;
   place-items: center;
-  color: var(--accent);
+  color: var(--fg);
   font-family: var(--font-display);
-  font-size: 1.1rem;
+  font-size: 1rem;
 }
 
 .nav-search-text {
@@ -151,7 +181,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -159,15 +189,15 @@
 .nav-search-author {
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .nav-search-add {
   display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  align-items: stretch;
+  gap: 0.5rem;
 }
 
 .nav-search-add .btn[aria-disabled='true'] {
@@ -176,33 +206,89 @@
 }
 
 .nav-search-shelf {
-  padding: 0.35rem 0.3rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  padding: 0.25rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--fg);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .nav-search-owned {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
-  color: var(--accent);
-  font-size: 0.82rem;
-  font-weight: 500;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
 }
 
 .nav-search-footer {
   display: block;
-  padding: 0.7rem 0.9rem;
-  border-radius: var(--radius);
-  font-size: 0.85rem;
+  padding: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .nav-search-footer:focus-visible {
   outline-offset: -3px;
+}
+
+/* ---------- Reading speed: a button, not a tab ---------- */
+.nav-speed {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 6.5rem;
+  height: 36px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.nav-speed svg {
+  flex: none;
+  color: var(--muted);
+}
+
+a.nav-speed:hover {
+  background: var(--surface-hover);
+  text-decoration: none;
+}
+
+a.nav-speed-cta,
+a.nav-speed-cta:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+a.nav-speed-cta:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--fg));
+}
+
+.nav-speed-cta svg {
+  color: inherit;
+}
+
+/* On the test page itself this only marks the place, and leaves the solid button to the test. */
+a.nav-speed.active {
+  border-color: var(--accent);
+  background: var(--surface);
+  color: var(--accent);
+}
+
+.nav-speed-short {
+  display: none;
 }
 
 /* ---------- Account ---------- */
@@ -214,30 +300,31 @@
 .account-button {
   display: grid;
   place-items: center;
-  width: 2.2rem;
-  height: 2.2rem;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.9rem;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .account-button:hover,
 .account-button[aria-expanded='true'] {
-  border-color: var(--accent);
+  background: var(--surface-hover);
 }
 
 .account-panel {
   width: 15rem;
-  padding: 0.4rem;
+  padding: 0.25rem 0;
 }
 
 .account-identity {
-  margin-bottom: 0.4rem;
-  padding: 0.5rem 0.6rem 0.7rem;
+  margin-bottom: 0.25rem;
+  padding: 0.5rem 0.75rem 0.75rem;
   border-bottom: 1px solid var(--border);
 }
 
@@ -249,55 +336,106 @@
 }
 
 .account-name {
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
 .account-email {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .account-item {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.75rem;
   width: 100%;
-  padding: 0.55rem 0.6rem;
+  height: 36px;
+  padding: 0 0.75rem;
   border: none;
-  border-radius: 7px;
   background: transparent;
   color: var(--fg);
-  font-size: 0.88rem;
+  font-size: 0.875rem;
   text-align: left;
   cursor: pointer;
 }
 
 .account-item:hover {
-  background: var(--accent-soft);
+  background: var(--surface-hover);
   text-decoration: none;
+}
+
+.account-item:focus-visible {
+  outline-offset: -2px;
 }
 
 .account-item svg {
   color: var(--muted);
 }
 
-/* ---------- Small screens: search moves to its own row ---------- */
-@media (max-width: 720px) {
+@media (max-width: 1000px) {
+  .nav {
+    column-gap: 1rem;
+  }
+
+  .nav-speed-long {
+    display: none;
+  }
+
+  .nav-speed-short {
+    display: inline;
+  }
+}
+
+/* ---------- Small screens: search and reading speed move to their own row ---------- */
+@media (max-width: 760px) {
+  :root {
+    --below-nav: 109px;
+  }
+
   .nav {
     flex-wrap: wrap;
-    gap: 0.6rem 0.75rem;
-    padding: 0.6rem 1rem;
+    gap: 0 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .nav-links {
+    height: 52px;
+    margin-left: 0.75rem;
+  }
+
+  .nav-link.active::after {
+    bottom: 8px;
   }
 
   .account {
     margin-left: auto;
   }
 
+  /* Not positioned, so the results can use the full width of the nav. */
   .nav-search {
+    position: static;
     order: 1;
-    flex-basis: 100%;
+    flex-basis: calc(100% - 9.5rem);
     max-width: none;
+  }
+
+  .nav-speed {
+    order: 1;
+  }
+
+  .nav-search-input,
+  .nav-speed,
+  .account-button {
+    height: 40px;
+  }
+
+  .account-button {
+    width: 40px;
+  }
+
+  .account-item {
+    height: 44px;
   }
 
   /* 16px keeps iOS from zooming the page when these get focus. */
@@ -307,18 +445,33 @@
   }
 
   .nav-search-panel {
+    left: 1rem;
+    right: 1rem;
+    width: auto;
     max-height: calc(100vh - 9rem);
     max-height: calc(100dvh - 9rem);
   }
 }
 
 @media (max-width: 480px) {
-  .nav-link svg {
-    display: none;
+  .nav {
+    padding-inline: 1rem;
+  }
+
+  .nav-search-input {
+    padding-left: 2rem;
+  }
+
+  .nav-search-form svg {
+    left: 0.5rem;
+  }
+
+  .nav-speed {
+    min-width: 0;
   }
 
   .nav-search-result {
-    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-columns: 32px minmax(0, 1fr);
   }
 
   .nav-search-cover {
@@ -328,6 +481,25 @@
   .nav-search-add,
   .nav-search-owned {
     grid-column: 2;
+  }
+}
+
+/* Room for the whole search placeholder. */
+@media (max-width: 360px) {
+  .nav {
+    column-gap: 0.25rem;
+  }
+
+  .nav-speed svg {
+    display: none;
+  }
+
+  .nav-search-input {
+    padding-right: 0.25rem;
+  }
+
+  .nav-speed {
+    padding: 0 0.5rem;
   }
 }
 

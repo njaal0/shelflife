@@ -4,7 +4,7 @@ import type { BookResponse } from '../api/types'
 const CLOTH_COUNT = 6
 
 /** Spine heights in px. The tallest must match --spine-max in library.css. */
-const SPINE_HEIGHTS = [254, 267, 260, 274, 263]
+const SPINE_HEIGHTS = [256, 264, 272]
 const SPINE_MAX_HEIGHT = 280
 const LONG_TITLE_LENGTH = 40
 /** Beyond this the title needs the whole spine; the author is still in the label and the panel. */

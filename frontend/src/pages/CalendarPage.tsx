@@ -1,60 +1,83 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import * as readingTestsApi from '../api/readingTests'
 import { ApiError } from '../api/client'
 import { useBooks } from '../books/BooksContext'
 import { Icon } from '../components/Icon'
 import { Spinner } from '../components/EmptyState'
 import { addDays, buildMonthGrid, isSameDay, parseDateKey, startOfMonth, toDateKey, WEEKDAY_LABELS } from '../lib/date'
-import { estimatedDaysForBook, latestCompletedTest } from '../lib/readingEstimate'
-import type { ReadingTestResponse } from '../api/types'
+import { estimatedDaysForBook } from '../lib/readingEstimate'
+import { useReadingTest } from '../reading/ReadingTestContext'
+import './calendar.css'
 
-// Fixed (not theme-reactive) so the white chip text always has good contrast —
+// Fixed (not theme-reactive) so the white bar text always has good contrast —
 // var(--amber) in particular turns too light in dark mode for that to hold.
-const EVENT_COLORS = ['#3c5a44', '#b5651d', '#4a5d8a', '#8a4a66', '#2f7a68']
+const EVENT_COLORS = ['#8a4b2a', '#4d5f4a', '#7a3f45', '#4f5a6b', '#6b5a2e']
 
 interface ScheduledBook {
   id: string
   title: string
   startKey: string
   endKey: string
+  color: string
+  /** The dates in words, such as "3 Dec to 15 Dec". */
+  range: string
+}
+
+/** The part of a book's bar that falls in one week. */
+interface WeekBar {
+  book: ScheduledBook
+  lane: number
+  startColumn: number
+  endColumn: number
+}
+
+/** One bar per book active this week, each in the first lane that is free where it starts. */
+function layOutWeek(week: Date[], books: ScheduledBook[]): { bars: WeekBar[]; laneCount: number } {
+  const keys = week.map(toDateKey)
+  const laneEnds: number[] = []
+  const bars: WeekBar[] = []
+  // The books are sorted by start date, so their columns only ever move to the right.
+  for (const book of books) {
+    const startColumn = keys.findIndex((key) => key >= book.startKey)
+    const endColumn = keys.findLastIndex((key) => key <= book.endKey)
+    if (startColumn === -1 || endColumn < startColumn) continue
+    const freeLane = laneEnds.findIndex((end) => end < startColumn)
+    const lane = freeLane === -1 ? laneEnds.length : freeLane
+    laneEnds[lane] = endColumn
+    bars.push({ book, lane, startColumn, endColumn })
+  }
+  return { bars, laneCount: laneEnds.length }
+}
+
+/** English like the rest of the page, with the year only when it isn't this one. */
+function formatDateKey(key: string): string {
+  const date = parseDateKey(key)
+  const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year })
+}
+
+function describeDates(startKey: string, finishKey: string | null): string {
+  if (!finishKey) return `From ${formatDateKey(startKey)}`
+  if (finishKey === startKey) return formatDateKey(startKey)
+  return `${formatDateKey(startKey)} to ${formatDateKey(finishKey)}`
 }
 
 export function CalendarPage() {
   const { books, loading: booksLoading, error: booksError, reload, updateBook, unscheduleBook } = useBooks()
+  const { latestTest, activeTest, loading: testsLoading, error: testsError, reload: reloadTests } = useReadingTest()
   const [monthStart, setMonthStart] = useState(() => startOfMonth(new Date()))
-  const [latestTest, setLatestTest] = useState<ReadingTestResponse | null>(null)
-  const [testsLoading, setTestsLoading] = useState(true)
-  const [testsFailed, setTestsFailed] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [selectedPlanBookId, setSelectedPlanBookId] = useState('')
+  const [pickedBookId, setPickedBookId] = useState('')
   const [startDateInput, setStartDateInput] = useState(() => toDateKey(new Date()))
   const [scheduling, setScheduling] = useState(false)
 
-  const loadTests = useCallback(
-    () =>
-      readingTestsApi
-        .listTests(0, 20)
-        .then((testsPage) => {
-          setLatestTest(latestCompletedTest(testsPage.content))
-          setTestsFailed(false)
-        })
-        .catch(() => setTestsFailed(true))
-        .finally(() => setTestsLoading(false)),
-    [],
-  )
-
-  useEffect(() => {
-    void loadTests()
-  }, [loadTests])
-
-  useEffect(() => {
-    if (latestTest && latestTest.bookPlans.length > 0 && !selectedPlanBookId) {
-      setSelectedPlanBookId(latestTest.bookPlans[0].bookEntryId)
-    }
-  }, [latestTest, selectedPlanBookId])
+  // The test keeps its estimates for books that have been removed from the library since.
+  const allPlans = latestTest?.bookPlans ?? []
+  const plans = booksError ? allPlans : allPlans.filter((p) => books.some((b) => b.id === p.bookEntryId))
+  // A newer test can have other books than the one picked here.
+  const selectedPlanBookId = (plans.find((p) => p.bookEntryId === pickedBookId) ?? plans[0])?.bookEntryId ?? ''
 
   const scheduledBooks = useMemo<ScheduledBook[]>(() => {
     return books
@@ -64,18 +87,20 @@ export function CalendarPage() {
         title: b.title,
         startKey: b.startedAt as string,
         endKey: b.finishedAt ?? (b.startedAt as string),
+        range: describeDates(b.startedAt as string, b.finishedAt),
       }))
       .sort((a, b) => a.startKey.localeCompare(b.startKey) || a.id.localeCompare(b.id))
+      .map((book, index) => ({ ...book, color: EVENT_COLORS[index % EVENT_COLORS.length] }))
   }, [books])
 
   const weeks = useMemo(() => buildMonthGrid(monthStart), [monthStart])
 
   const previewDays = estimatedDaysForBook(latestTest, selectedPlanBookId)
-  const previewEndKey = previewDays != null ? toDateKey(addDays(parseDateKey(startDateInput), previewDays - 1)) : null
+  const previewEndKey = previewDays != null && startDateInput ? toDateKey(addDays(parseDateKey(startDateInput), previewDays - 1)) : null
 
   async function handleRetry() {
     setRetrying(true)
-    await Promise.all([booksError && reload(), testsFailed && loadTests()])
+    await Promise.all([booksError && reload(), testsError && reloadTests()])
     setRetrying(false)
   }
 
@@ -104,21 +129,19 @@ export function CalendarPage() {
 
   if (booksLoading || testsLoading) return <Spinner />
 
-  const monthLabel = monthStart.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  const monthLabel = monthStart.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
 
   return (
     <div className="page">
-      <div className="page-header" style={{ justifyContent: 'flex-start' }}>
+      <div className="page-header">
         <h1>Reading calendar</h1>
-        {!testsFailed && (
-          <Link to="/reading-test" className="chip">
-            {latestTest?.wordsPerMinute != null
-              ? `${Math.round(latestTest.wordsPerMinute)} wpm · Retake`
-              : 'Set your reading speed'}
+        {!latestTest && !testsError && (
+          <Link to="/reading-test" className="btn btn-secondary btn-sm">
+            {activeTest ? 'Finish your reading test' : 'Set your reading speed'}
           </Link>
         )}
       </div>
-      {(booksError || testsFailed) && (
+      {(booksError || testsError) && (
         <div className="error library-error" role="alert">
           <span>Could not load your calendar.</span>
           <button className="btn btn-secondary btn-sm" onClick={handleRetry} disabled={retrying}>
@@ -131,20 +154,26 @@ export function CalendarPage() {
       <div className="calendar-layout">
         <div className="card schedule-card">
           <h2>Schedule a book</h2>
-          {!latestTest && (
+          {!latestTest && !testsError && (
             <p className="muted">
               Take the <Link to="/reading-test">reading test</Link> first — scheduling uses its per-book time estimates.
             </p>
           )}
-          {latestTest && latestTest.bookPlans.length === 0 && (
+          {latestTest && allPlans.length === 0 && (
             <p className="muted">Your latest reading test has no book estimates yet.</p>
           )}
-          {latestTest && latestTest.bookPlans.length > 0 && (
+          {allPlans.length > 0 && plans.length === 0 && (
+            <p className="muted">
+              The books in your latest reading test are no longer in your library.{' '}
+              <Link to="/reading-test?retake=1">Take the test again</Link> to get estimates for other books.
+            </p>
+          )}
+          {plans.length > 0 && (
             <form className="form" onSubmit={handleSchedule}>
               <label>
                 Book
-                <select value={selectedPlanBookId} onChange={(e) => setSelectedPlanBookId(e.target.value)}>
-                  {latestTest.bookPlans.map((plan) => (
+                <select value={selectedPlanBookId} onChange={(e) => setPickedBookId(e.target.value)}>
+                  {plans.map((plan) => (
                     <option key={plan.bookEntryId} value={plan.bookEntryId}>
                       {plan.title}
                     </option>
@@ -157,10 +186,10 @@ export function CalendarPage() {
               </label>
               {previewDays != null && previewEndKey && (
                 <p className="muted">
-                  Estimated finish: <strong>{previewEndKey}</strong> ({previewDays} day{previewDays === 1 ? '' : 's'})
+                  Estimated finish: <strong>{formatDateKey(previewEndKey)}</strong> ({previewDays}&nbsp;day{previewDays === 1 ? '' : 's'})
                 </p>
               )}
-              <button className="btn" type="submit" disabled={scheduling}>
+              <button className="btn" type="submit" disabled={scheduling || previewEndKey == null}>
                 {scheduling ? 'Scheduling…' : 'Add to calendar'}
               </button>
             </form>
@@ -169,6 +198,7 @@ export function CalendarPage() {
 
         <div className="calendar-main">
           <div className="calendar-nav">
+            <h2>{monthLabel}</h2>
             <button
               className="icon-button"
               aria-label="Previous month"
@@ -176,7 +206,6 @@ export function CalendarPage() {
             >
               <Icon name="chevronLeft" />
             </button>
-            <h2>{monthLabel}</h2>
             <button
               className="icon-button"
               aria-label="Next month"
@@ -197,66 +226,74 @@ export function CalendarPage() {
                 </div>
               ))}
             </div>
-            {weeks.map((week, weekIndex) => (
-              <div className="calendar-week" key={weekIndex}>
-                {week.map((date) => {
-                  const dateKey = toDateKey(date)
-                  const inMonth = date.getMonth() === monthStart.getMonth()
-                  return (
-                    <div
-                      key={dateKey}
-                      className={`calendar-day${inMonth ? '' : ' calendar-day-outside'}${
-                        isSameDay(date, new Date()) ? ' calendar-day-today' : ''
-                      }`}
-                    >
-                      <span className="calendar-day-number">{date.getDate()}</span>
-                      <div className="calendar-day-events">
-                        {scheduledBooks.map((book, laneIndex) => {
-                          const active = dateKey >= book.startKey && dateKey <= book.endKey
-                          return active ? (
-                            <div
-                              key={book.id}
-                              className="calendar-event"
-                              style={{ background: EVENT_COLORS[laneIndex % EVENT_COLORS.length] }}
-                              title={book.title}
-                            >
-                              {book.title}
-                            </div>
-                          ) : (
-                            <div key={book.id} className="calendar-event-spacer" />
-                          )
-                        })}
+            {weeks.map((week) => {
+              const { bars, laneCount } = layOutWeek(week, scheduledBooks)
+              return (
+                <div
+                  className="calendar-week"
+                  key={toDateKey(week[0])}
+                  style={{ '--lanes': Math.max(1, laneCount) } as CSSProperties}
+                >
+                  {week.map((date, column) => {
+                    const inMonth = date.getMonth() === monthStart.getMonth()
+                    return (
+                      <div
+                        key={column}
+                        className={`calendar-day${inMonth ? '' : ' calendar-day-outside'}${
+                          isSameDay(date, new Date()) ? ' calendar-day-today' : ''
+                        }`}
+                        style={{ gridColumn: column + 1 }}
+                      >
+                        <span className="calendar-day-number">{date.getDate()}</span>
                       </div>
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
+                    )
+                  })}
+                  {bars.map(({ book, lane, startColumn, endColumn }) => {
+                    const starts = toDateKey(week[startColumn]) === book.startKey
+                    const ends = toDateKey(week[endColumn]) === book.endKey
+                    return (
+                      <div
+                        key={book.id}
+                        className={`calendar-event${starts ? ' calendar-event-start' : ''}${
+                          ends ? ' calendar-event-end' : ''
+                        }`}
+                        style={{
+                          gridColumn: `${startColumn + 1} / ${endColumn + 2}`,
+                          gridRow: lane + 2,
+                          background: book.color,
+                        }}
+                        title={`${book.title}, ${book.range}`}
+                      >
+                        {book.title}
+                        <span className="nav-visually-hidden">, {book.range}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })}
           </div>
         </div>
-      </div>
 
-      <div className="card">
-        <h2>Scheduled books</h2>
-        {scheduledBooks.length === 0 ? (
-          <p className="muted">Nothing scheduled yet — use the form above to add a book to the calendar.</p>
-        ) : (
-          <ul className="scheduled-list">
-            {scheduledBooks.map((book, index) => (
-              <li key={book.id}>
-                <span className="scheduled-dot" style={{ background: EVENT_COLORS[index % EVENT_COLORS.length] }} />
-                <span className="scheduled-title">{book.title}</span>
-                <span className="muted">
-                  {book.startKey} → {book.endKey}
-                </span>
-                <button className="btn btn-ghost btn-sm" onClick={() => handleUnschedule(book.id)}>
-                  <Icon name="trash" size={14} />
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <section className="card scheduled-card" aria-labelledby="scheduled-title">
+          <h2 id="scheduled-title">Scheduled books</h2>
+          {scheduledBooks.length === 0 ? (
+            <p className="muted">Nothing scheduled yet. Books you add to the calendar are listed here.</p>
+          ) : (
+            <ul className="scheduled-list">
+              {scheduledBooks.map((book) => (
+                <li key={book.id}>
+                  <span className="scheduled-dot" style={{ background: book.color }} />
+                  <span className="scheduled-title">{book.title}</span>
+                  <span className="scheduled-dates">{book.range}</span>
+                  <button className="btn btn-ghost btn-sm" onClick={() => handleUnschedule(book.id)}>
+                    Remove<span className="nav-visually-hidden"> {book.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   )

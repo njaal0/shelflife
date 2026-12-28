@@ -29,22 +29,31 @@ export function RegisterPage() {
 
   return (
     <div className="auth-shell">
+      <Link to="/" className="auth-brand">
+        <span className="brand-mark">
+          <Icon name="book" size={20} />
+        </span>
+        ShelfLife
+      </Link>
       <div className="auth-card">
-        <div>
-          <span className="brand-mark" style={{ marginBottom: '0.75rem', display: 'inline-flex' }}>
-            <Icon name="book" size={16} />
-          </span>
-          <h1>Create an account</h1>
-        </div>
+        <h1>Create an account</h1>
         <form onSubmit={handleSubmit} className="form">
           <label>
             Email
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoFocus
+            />
           </label>
           <label>
             Password
             <input
               type="password"
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               minLength={8}

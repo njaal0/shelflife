@@ -140,7 +140,7 @@ export function NavSearch() {
           type="search"
           className="nav-search-input"
           aria-label="Search for a book to add, by title or ISBN"
-          placeholder="Search to add a book"
+          placeholder="Find a book to add"
           autoComplete="off"
           enterKeyHint="search"
           value={query}

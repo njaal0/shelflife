@@ -1,14 +1,17 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { useBooks, useNotesDrafts } from '../books/BooksContext'
 import { ApiError } from '../api/client'
-import type { BookResponse, ReadingTestResponse, Shelf } from '../api/types'
+import type { BookResponse, Shelf } from '../api/types'
 import { addDays, parseDateKey, toDateKey } from '../lib/date'
-import { dailyPlanDaysForBook } from '../lib/readingEstimate'
+import { dailyPlanDaysForBook, describeHours } from '../lib/readingEstimate'
+import { useReadingTest } from '../reading/ReadingTestContext'
 import { BookCover } from './BookSpine'
 import { Icon } from './Icon'
 import { RatingSummary } from './RatingSummary'
 import { StarRating } from './StarRating'
+import './reading-speed.css'
 
 const SHELF_OPTIONS: Array<{ value: Shelf; label: string }> = [
   { value: 'reading', label: 'Reading' },
@@ -21,13 +24,13 @@ type Section = 'shelf' | 'rating' | 'notes' | 'schedule' | 'remove'
 interface BookPanelProps {
   /** Render with key={book.id}: date drafts and errors belong to a single book. */
   book: BookResponse
-  latestTest: ReadingTestResponse | null
   onRemoved: (bookId: string) => void
 }
 
-export function BookPanel({ book, latestTest, onRemoved }: BookPanelProps) {
+export function BookPanel({ book, onRemoved }: BookPanelProps) {
   const { updateBook, unscheduleBook, removeBook } = useBooks()
   const { drafts, setDraft } = useNotesDrafts()
+  const { latestTest } = useReadingTest()
 
   const [pendingShelf, setPendingShelf] = useState<Shelf | null>(null)
   const [pendingRating, setPendingRating] = useState<number | null>(null)
@@ -213,10 +216,12 @@ export function BookPanel({ book, latestTest, onRemoved }: BookPanelProps) {
             <input type="date" max="9999-12-31" value={finish} onChange={(e) => handleFinishChange(e.target.value)} />
           </label>
         </div>
-        {estimatedDays != null && (
+        {estimatedDays != null ? (
           <p className="muted">
             About {estimatedDays} day{estimatedDays === 1 ? '' : 's'} at your reading pace.
           </p>
+        ) : (
+          <EstimateHint book={book} />
         )}
         {errorFor('schedule')}
         <div className="panel-actions">
@@ -289,5 +294,37 @@ export function BookPanel({ book, latestTest, onRemoved }: BookPanelProps) {
         </div>
       )}
     </div>
+  )
+}
+
+/** Says how to get an estimate in days for a book that has none. */
+function EstimateHint({ book }: { book: BookResponse }) {
+  const { latestTest, activeTest, loading, error } = useReadingTest()
+  if (loading || (error && !latestTest && !activeTest)) return null
+
+  const hours = latestTest?.bookPlans.find((p) => p.bookEntryId === book.id)?.estimatedHours
+  if (hours != null) {
+    return (
+      <p className="muted">
+        Takes you {describeHours(hours)}.{' '}
+        <Link to="/reading-test" className="speed-link">
+          Set your minutes per day
+        </Link>
+      </p>
+    )
+  }
+
+  // The backend rejects these, as it has nowhere to look up the page count.
+  if (!book.googleBookId) return <p className="muted">There is no page count for this book, so no time estimate.</p>
+
+  // Estimates are only made for the books picked at the end of a test.
+  return (
+    <p className="muted">
+      <Link to={`/reading-test?${latestTest ? 'retake=1&' : ''}book=${book.id}`} className="speed-link">
+        {latestTest
+          ? 'Retake the reading test to include this book'
+          : `${activeTest ? 'Finish' : 'Take'} the reading test for an estimate`}
+      </Link>
+    </p>
   )
 }
