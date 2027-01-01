@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import * as booksApi from '../api/books'
 import { ApiError } from '../api/client'
 import { useAddSearchResult } from '../books/useAddSearchResult'
@@ -46,6 +47,9 @@ export function SearchPage() {
           {searching ? 'Searching…' : 'Search'}
         </button>
       </form>
+      <p className="muted">
+        Have your books on Goodreads? <Link to="/import">Import them all at once</Link>.
+      </p>
 
       {error && <p className="error">{error}</p>}
       {addError && <p className="error">{addError}</p>}

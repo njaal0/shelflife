@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as readingTestsApi from '../api/readingTests'
-import { ApiError, getAccessToken, tokenUserId } from '../api/client'
+import { ApiError, tokenBelongsToAnother } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import type { ReadingTestResponse } from '../api/types'
 import { latestCompletedTest } from '../lib/readingEstimate'
@@ -8,12 +8,10 @@ import { latestCompletedTest } from '../lib/readingEstimate'
 const REFRESH_INTERVAL_MS = 60_000
 
 interface ReadingTestData {
-  /** The newest completed test, which every estimate comes from. */
+  /** The newest completed test. Estimates use the reading speed it gave the user, see AuthContext. */
   latestTest: ReadingTestResponse | null
   /** A test that was started but not completed. There can be one next to a completed test. */
   activeTest: ReadingTestResponse | null
-  /** The minutes per day last chosen, also after a retake has cleared the plan. */
-  usualMinutes: number | null
   loading: boolean
   error: string | null
 }
@@ -21,29 +19,23 @@ interface ReadingTestData {
 interface ReadingTestContextValue extends ReadingTestData {
   reload: () => Promise<void>
   startTest: () => Promise<ReadingTestResponse>
-  completeTest: (testId: string, seconds: number, bookIds: string[]) => Promise<ReadingTestResponse>
-  applyDailyPlan: (testId: string, minutes: number) => Promise<ReadingTestResponse>
+  completeTest: (testId: string, seconds: number) => Promise<ReadingTestResponse>
 }
 
 const NOT_LOADED: ReadingTestData = {
   latestTest: null,
   activeTest: null,
-  usualMinutes: null,
   loading: true,
   error: null,
 }
 
 const ReadingTestContext = createContext<ReadingTestContextValue | null>(null)
 
-/** Whether another account signed in, here or in another tab, before `user` changed. */
-function tokenBelongsToAnother(userId: string): boolean {
-  const tokenUser = tokenUserId(getAccessToken())
-  return tokenUser !== null && tokenUser !== userId // if unreadable, the backend decides
-}
-
 /** Shared by the nav, the Library, the Calendar and the test itself. Follows the signed-in user. */
 export function ReadingTestProvider({ children }: { children: ReactNode }) {
-  const userId = useAuth().user?.id ?? null
+  const { user, refreshProfile, patchUser } = useAuth()
+  // Only the id, as the user object is replaced whenever the profile changes.
+  const userId = user?.id ?? null
   const [state, setState] = useState({ ...NOT_LOADED, userId })
   // Reset during render, so one user's result is never shown to the next.
   if (state.userId !== userId) setState({ ...NOT_LOADED, userId })
@@ -77,7 +69,6 @@ export function ReadingTestProvider({ children }: { children: ReactNode }) {
         update(() => ({
           latestTest: latestCompletedTest(tests),
           activeTest: tests.find((t) => t.status === 'IN_PROGRESS') ?? null,
-          usualMinutes: tests.find((t) => t.dailyReadingMinutes != null)?.dailyReadingMinutes ?? null,
           loading: false,
           error: null,
         }))
@@ -94,6 +85,11 @@ export function ReadingTestProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(() => load(false), [load])
 
+  /** Quietly loads what may have changed elsewhere, including the speed and minutes on the user. */
+  const catchUp = useCallback(async () => {
+    await Promise.all([load(true), refreshProfile().catch(() => {})])
+  }, [load, refreshProfile])
+
   useEffect(() => {
     void load(false)
   }, [load])
@@ -104,11 +100,11 @@ export function ReadingTestProvider({ children }: { children: ReactNode }) {
     function handleVisibilityChange() {
       if (document.visibilityState !== 'visible') return
       if (Date.now() - lastLoadAt.current < REFRESH_INTERVAL_MS || tokenBelongsToAnother(userId!)) return
-      void load(true)
+      void catchUp()
     }
     document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
-  }, [userId, load])
+  }, [userId, catchUp])
 
   const actions = useMemo(() => {
     async function mutate(
@@ -125,7 +121,7 @@ export function ReadingTestProvider({ children }: { children: ReactNode }) {
         return test
       } catch (err) {
         // The test was started or completed elsewhere, so catch up with the backend.
-        if (err instanceof ApiError && err.status === 409) await load(true)
+        if (err instanceof ApiError && err.status === 409) await catchUp()
         throw err
       }
     }
@@ -136,21 +132,17 @@ export function ReadingTestProvider({ children }: { children: ReactNode }) {
           () => readingTestsApi.startTest(),
           (test) => ({ activeTest: test }),
         ),
-      completeTest: (testId: string, seconds: number, bookIds: string[]) =>
-        mutate(
-          () => readingTestsApi.completeTest(testId, seconds, bookIds),
-          (test) => ({ activeTest: null, latestTest: test }),
-        ),
-      applyDailyPlan: (testId: string, minutes: number) =>
-        mutate(
-          () => readingTestsApi.applyDailyPlan(testId, minutes),
-          (test, prev) => ({
-            latestTest: prev.latestTest?.id === test.id ? test : prev.latestTest,
-            usualMinutes: test.dailyReadingMinutes,
-          }),
-        ),
+      completeTest: async (testId: string, seconds: number) => {
+        const test = await mutate(
+          () => readingTestsApi.completeTest(testId, seconds),
+          (completed) => ({ activeTest: null, latestTest: completed }),
+        )
+        // The backend saved this on the user too, so there is no need to load the profile again.
+        if (userId) patchUser(userId, { wordsPerMinute: test.wordsPerMinute })
+        return test
+      },
     }
-  }, [userId, update, load])
+  }, [userId, update, catchUp, patchUser])
 
   const value = useMemo<ReadingTestContextValue>(() => ({ ...state, reload, ...actions }), [state, reload, actions])
 

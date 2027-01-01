@@ -19,4 +19,6 @@ public class UserResponse {
     private LocalDateTime updatedAt;
     private LocalDateTime lastLoginAt;
     private long totalBooks;
+    private Double wordsPerMinute;
+    private Integer dailyReadingMinutes;
 }

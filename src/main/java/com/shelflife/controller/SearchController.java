@@ -2,6 +2,8 @@ package com.shelflife.controller;
 
 import com.shelflife.dto.BookRatingSummaryResponse;
 import com.shelflife.dto.BookSearchResult;
+import com.shelflife.exception.CodedStatusException;
+import com.shelflife.exception.ErrorCodes;
 import com.shelflife.service.BookService;
 import com.shelflife.service.GoogleBooksService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,24 +41,27 @@ public class SearchController {
     /**
      * Searches books by metadata or ISBN.
      *
-     * <p>At least one parameter is required. When {@code isbn} is provided, this endpoint
-     * runs in ISBN-only mode and ignores title/author/publisher/year parameters.
+     * <p>A title, author, publisher, or ISBN is required; Google Books cannot search by year alone.
+     * When {@code isbn} is provided, this endpoint runs in ISBN-only mode and ignores
+     * title/author/publisher/year parameters.
      *
      * @param title optional book title filter
      * @param author optional author filter
      * @param publisher optional publisher filter
-     * @param year optional publication year filter
+     * @param year optional publication year to narrow the results to
      * @param isbn optional ISBN-10/ISBN-13 filter (hyphens/spaces allowed)
      * @return list of matching books from Google Books
      */
     @Operation(
             summary = "Search books",
-            description = "Searches Google Books by title, author, publisher, year, or ISBN. "
-                    + "At least one parameter is required. When isbn is provided, ISBN-only search mode is used. "
-                    + "This endpoint is public — no Authorization header is required."
+            description = "Searches Google Books by title, author, publisher, or ISBN, at least one of which is "
+                    + "required. year only narrows the results of a title, author, or publisher search. "
+                    + "When isbn is provided, ISBN-only search mode is used. "
+                    + "Results are cached, for 24 hours by default. This endpoint is public — no Authorization header is required."
     )
     @ApiResponse(responseCode = "200", description = "List of matching books")
-    @ApiResponse(responseCode = "400", description = "No search parameters supplied or invalid ISBN", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @ApiResponse(responseCode = "400", description = "No title, author, publisher, or ISBN supplied, or invalid ISBN", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @ApiResponse(responseCode = "429", description = "Too many searches from this client", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
     @ApiResponse(responseCode = "503", description = "Google Books API is temporarily unavailable", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
     @GetMapping("/search")
     public List<BookSearchResult> searchBooks(
@@ -71,12 +76,11 @@ public class SearchController {
         boolean hasQuery = (title != null && !title.isBlank())
                 || (author != null && !author.isBlank())
                 || (publisher != null && !publisher.isBlank())
-                || (year != null && !year.isBlank())
                 || normalizedIsbn != null;
 
         if (!hasQuery) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "At least one search parameter is required: title, author, publisher, year, isbn");
+            throw new CodedStatusException(HttpStatus.BAD_REQUEST, ErrorCodes.VALIDATION_ERROR,
+                    "Search by title, author, publisher, or ISBN. A year can only narrow the results.");
         }
 
         if (normalizedIsbn != null) {

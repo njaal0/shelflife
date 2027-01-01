@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 export function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
+  const passwordReset = useLocation().state?.passwordReset === true
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -36,6 +37,11 @@ export function LoginPage() {
       </Link>
       <div className="auth-card">
         <h1>Welcome back</h1>
+        {passwordReset && !error && (
+          <p className="success" role="status">
+            Your password has been changed. Log in with the new one.
+          </p>
+        )}
         <form onSubmit={handleSubmit} className="form">
           <label>
             Email
@@ -58,6 +64,9 @@ export function LoginPage() {
               required
             />
           </label>
+          <Link to="/forgot-password" className="auth-forgot">
+            Forgot your password?
+          </Link>
           {error && <p className="error">{error}</p>}
           <button type="submit" className="btn btn-block" disabled={submitting}>
             {submitting ? 'Logging in…' : 'Log in'}

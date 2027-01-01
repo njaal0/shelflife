@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { BookResponse } from '../api/types'
 import { useBooks } from '../books/BooksContext'
 import { BookPanel } from '../components/BookPanel'
@@ -34,8 +35,10 @@ function defaultBook(books: BookResponse[]): BookResponse | undefined {
 
 export function ShelvesPage() {
   const { books, loading, error, reload } = useBooks()
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [sheetOpen, setSheetOpen] = useState(false)
+  // Other pages link to a book here, to fill in its page count.
+  const linkedId = useSearchParams()[0].get('book')
+  const [selectedId, setSelectedId] = useState(linkedId)
+  const [sheetOpen, setSheetOpen] = useState(linkedId !== null)
   const [retrying, setRetrying] = useState(false)
   const [openedByKeyboard, setOpenedByKeyboard] = useState(false)
 
@@ -45,6 +48,7 @@ export function ShelvesPage() {
   const backdropPressed = useRef(false)
   const clickedByKeyboard = useRef(false)
   const lastPickedId = useRef<string | null>(null)
+  const showLinked = useRef(linkedId !== null)
 
   const selected = books.find((b) => b.id === selectedId) ?? defaultBook(books)
   // Pin the default, so moving it to another shelf doesn't swap the panel to a different book.
@@ -69,11 +73,21 @@ export function ShelvesPage() {
     panel.toggleAttribute('open', !isPhone)
   }, [isPhone, sheetOpen, hasBooks])
 
+  // Once the books are there, go to the panel of the linked one. On phones the sheet is open already.
+  useEffect(() => {
+    if (!hasBooks || !showLinked.current) return
+    showLinked.current = false
+    if (isPhone) return
+    panelRef.current?.focus({ preventScroll: true })
+    if (!sideBySide) panelRef.current?.scrollIntoView({ block: 'start' })
+  }, [hasBooks, isPhone, sideBySide])
+
   function focusSpine() {
     if (selected) document.getElementById(spineId(selected.id))?.focus()
   }
 
-  function handleSelect(id: string) {
+  // Stable, so selecting a book doesn't render every spine again.
+  const handleSelect = useCallback((id: string) => {
     lastPickedId.current = id
     setSelectedId(id)
     setOpenedByKeyboard(clickedByKeyboard.current)
@@ -86,7 +100,7 @@ export function ShelvesPage() {
     } else if (clickedByKeyboard.current) {
       panelRef.current?.focus({ preventScroll: true })
     }
-  }
+  }, [isPhone, sideBySide])
 
   function handleRemoved(id: string) {
     // The user may have moved on to another book while this one was being removed.
@@ -134,6 +148,11 @@ export function ShelvesPage() {
                   icon="search"
                   title="Your bookcase is ready for its first book"
                   description="Use the search box at the top of the page to find a book and add it here."
+                  action={
+                    <Link to="/import" className="btn btn-secondary">
+                      Import from Goodreads
+                    </Link>
+                  }
                 />
               )
             }

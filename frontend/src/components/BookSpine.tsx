@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { memo, useState, type CSSProperties } from 'react'
 import type { BookResponse } from '../api/types'
 import { clothClass, spineAuthor, spineHeight, spineId, spineLabel } from '../lib/spine'
 
@@ -19,7 +19,8 @@ interface BookSpineProps {
   onSelect: (id: string) => void
 }
 
-export function BookSpine({ book, selected, onSelect }: BookSpineProps) {
+/** Memoised, as there can be thousands. `onSelect` has to be stable for that to work. */
+export const BookSpine = memo(function BookSpine({ book, selected, onSelect }: BookSpineProps) {
   const surname = spineAuthor(book)
 
   return (
@@ -37,4 +38,4 @@ export function BookSpine({ book, selected, onSelect }: BookSpineProps) {
       {surname && <span className="spine-author">{surname}</span>}
     </button>
   )
-}
+})

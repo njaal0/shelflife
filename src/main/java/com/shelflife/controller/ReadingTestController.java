@@ -59,14 +59,14 @@ public class ReadingTestController {
     }
 
     /**
-     * Completes calibration by submitting reading duration and selected books.
+     * Completes calibration by submitting reading duration and, optionally, selected books.
      *
      * @param testId user-scoped reading test id
      * @param request completion payload
      * @param authentication authenticated user principal
      * @return reading duration estimates across selected books
      */
-    @Operation(summary = "Complete a reading test", description = "Submits the reading duration and selected book IDs to calculate per-book reading estimates.")
+    @Operation(summary = "Complete a reading test", description = "Submits the reading duration, saves the reading speed on the user, and calculates estimates for any selected book IDs.")
     @ApiResponse(responseCode = "200", description = "Reading test completed with estimates")
     @ApiResponse(responseCode = "400", description = "Validation error", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
     @ApiResponse(responseCode = "401", description = "Missing or invalid bearer token", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
@@ -92,7 +92,7 @@ public class ReadingTestController {
      * @param authentication authenticated user principal
      * @return updated reading test with daily completion estimates
      */
-    @Operation(summary = "Apply daily reading plan", description = "Submits a daily reading commitment in minutes and recalculates estimated completion days for selected books.")
+    @Operation(summary = "Apply daily reading plan", description = "Saves a daily reading commitment in minutes on the user and recalculates estimated completion days for selected books.")
     @ApiResponse(responseCode = "200", description = "Updated reading test with daily estimates")
     @ApiResponse(responseCode = "400", description = "Validation error", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
     @ApiResponse(responseCode = "401", description = "Missing or invalid bearer token", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))

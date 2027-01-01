@@ -1,7 +1,10 @@
 package com.shelflife.controller;
 
+import com.shelflife.dto.AuthResponse;
+import com.shelflife.dto.PasswordChangeRequest;
 import com.shelflife.dto.UserResponse;
 import com.shelflife.dto.UserUpdateRequest;
+import com.shelflife.service.PasswordService;
 import com.shelflife.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -33,6 +36,7 @@ import java.security.Principal;
 public class UserController {
 
     private final UserService userService;
+    private final PasswordService passwordService;
 
     /**
      * Gets the currently authenticated user's profile.
@@ -56,15 +60,35 @@ public class UserController {
      * @param principal authenticated principal
      * @return updated profile details
      */
-    @Operation(summary = "Update my profile", description = "Updates email and/or display name for the authenticated user.")
+    @Operation(summary = "Update my profile", description = "Updates email, display name and/or daily reading minutes for the authenticated user. Changing the email requires currentPassword.")
     @ApiResponse(responseCode = "200", description = "Updated user profile")
-    @ApiResponse(responseCode = "400", description = "Validation error", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @ApiResponse(responseCode = "400", description = "Validation error, or missing or wrong current password", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
     @ApiResponse(responseCode = "401", description = "Missing or invalid bearer token", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
     @ApiResponse(responseCode = "409", description = "Email already taken", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @ApiResponse(responseCode = "429", description = "Too many wrong current passwords", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
     @PutMapping
     public UserResponse updateMyProfile(@Valid @RequestBody UserUpdateRequest request,
                                         Principal principal) {
         return userService.updateProfile(principal.getName(), request);
+    }
+
+    /**
+     * Changes the authenticated user's password and ends all other sessions.
+     *
+     * @param request current and new password
+     * @param principal authenticated principal
+     * @return new token pair for this session
+     */
+    @Operation(summary = "Change my password", description = "Changes the password, revokes all refresh tokens of the account, and returns a new token pair.")
+    @ApiResponse(responseCode = "200", description = "Password changed")
+    @ApiResponse(responseCode = "400", description = "Validation error, or wrong current password", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @ApiResponse(responseCode = "401", description = "Missing or invalid bearer token", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @ApiResponse(responseCode = "404", description = "User not found", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @ApiResponse(responseCode = "429", description = "Too many requests or wrong current passwords", content = @Content(schema = @Schema(ref = "#/components/schemas/ErrorResponse")))
+    @PutMapping("/password")
+    public AuthResponse changeMyPassword(@Valid @RequestBody PasswordChangeRequest request,
+                                         Principal principal) {
+        return passwordService.changePassword(principal.getName(), request);
     }
 
     /**

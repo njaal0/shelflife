@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
+import { useAuth } from '../auth/AuthContext'
 import { useBooks } from '../books/BooksContext'
 import { Spinner } from '../components/EmptyState'
 import { DailyMinutesForm } from '../components/ReadingSpeedCard'
-import '../components/reading-speed.css'
+import { readingDays, readingHours } from '../lib/readingEstimate'
 import { useReadingTest } from '../reading/ReadingTestContext'
-import type { BookResponse, ReadingTestResponse } from '../api/types'
+import type { ReadingTestResponse } from '../api/types'
 import './reading-test.css'
 
 const STEPS = [
@@ -20,25 +21,12 @@ const STEPS = [
   },
   {
     title: 'Get real estimates',
-    body: "We calculate your words-per-minute and use it to estimate how long the books you pick will actually take you.",
+    body: "We calculate your words-per-minute and use it to estimate how long each of your books will actually take you.",
   },
 ]
 
 /** Where this visit is with the passage. The elapsed time exists only here, never on the backend. */
 type Phase = 'idle' | 'running' | 'stopped' | 'done'
-
-/** The backend can't make an estimate without a Google Books id, and one such book fails the whole test. */
-const canEstimate = (book: BookResponse) => Boolean(book.googleBookId)
-
-/** Used when nothing is being read. Few, because the backend looks the books up one at a time. */
-const MAX_WANT_TO_READ_DEFAULTS = 3
-
-/** What is selected until the user chooses: the books being read now, and the one that linked here. */
-function defaultSelection(estimable: BookResponse[], linkedBookId: string | null): BookResponse[] {
-  const current = estimable.filter((b) => b.shelf === 'reading' || b.id === linkedBookId)
-  if (current.length > 0) return current
-  return estimable.filter((b) => b.shelf === 'want-to-read').slice(0, MAX_WANT_TO_READ_DEFAULTS)
-}
 
 /** Outside this range the reader most likely skipped ahead or was called away. */
 const MIN_PLAUSIBLE_WPM = 60
@@ -54,13 +42,10 @@ function timingWarning(wordCount: number | null, seconds: number): string | null
 
 export function ReadingTestPage() {
   const { latestTest, activeTest, loading, error: loadError, reload, startTest, completeTest } = useReadingTest()
-  const { books, reload: reloadBooks } = useBooks()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [phase, setPhase] = useState<Phase>('idle')
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
-  // Only what the user changed; every other book follows defaultSelection.
-  const [picks, setPicks] = useState<Readonly<Record<string, boolean>>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const startTimeRef = useRef(0)
@@ -74,11 +59,6 @@ export function ReadingTestPage() {
 
   // Leaving the passage gives up its timing.
   if (!testing && (phase === 'running' || phase === 'stopped')) setPhase('idle')
-
-  const linkedBookId = params.get('book')
-  const estimable = books.filter(canEstimate)
-  const defaults = defaultSelection(estimable, linkedBookId)
-  const selectedIds = estimable.filter((b) => picks[b.id] ?? defaults.includes(b)).map((b) => b.id)
 
   useEffect(() => {
     mounted.current = true
@@ -128,7 +108,7 @@ export function ReadingTestPage() {
     }
   }
 
-  /** Resumes a test, or times it again. The books picked so far stay picked. */
+  /** Resumes a test, or times it again. */
   function handleRead() {
     setError(null)
     beginTimer()
@@ -141,26 +121,14 @@ export function ReadingTestPage() {
 
   async function handleFinish() {
     if (!activeTest) return
-    if (selectedIds.length === 0) {
-      setError('Select at least one book to estimate.')
-      return
-    }
     setError(null)
     setBusy(true)
     try {
-      await completeTest(activeTest.id, elapsedSeconds, selectedIds)
+      await completeTest(activeTest.id, elapsedSeconds)
       setPhase('done')
-      // The user may have gone to another page while this was being calculated.
+      // The user may have gone to another page while this was being saved.
       if (mounted.current) navigate('/reading-test', { replace: true })
     } catch (err) {
-      // The code matters, as the test or the user can be missing too.
-      if (err instanceof ApiError && err.status === 404 && err.code === 'BOOK_NOT_FOUND') {
-        // Fix the choices first, so the defaults don't replace a removed book with others.
-        setPicks((prev) => ({ ...Object.fromEntries(estimable.map((b) => [b.id, selectedIds.includes(b.id)])), ...prev }))
-        await reloadBooks()
-        setError('One of your books was removed. Check the list and try again.')
-        return
-      }
       setError(err instanceof ApiError ? err.message : 'Could not complete the reading test.')
     } finally {
       setBusy(false)
@@ -175,7 +143,6 @@ export function ReadingTestPage() {
 
   function resetVisit() {
     setPhase('idle')
-    setPicks({})
     setError(null)
   }
 
@@ -211,7 +178,6 @@ export function ReadingTestPage() {
           {stage === 'intro' && (
             <div className="page reading-stage" ref={stageRef} tabIndex={-1}>
               {keepResult}
-              <BooksNeeded />
               <IntroScreen onStart={handleStart} starting={busy} />
             </div>
           )}
@@ -226,19 +192,13 @@ export function ReadingTestPage() {
               onStop={handleStop}
             >
               {stage !== 'running' && keepResult}
-              {stage === 'idle' && <BooksNeeded />}
               {stage === 'stopped' && (
-                <BookPicker
+                <FinishScreen
                   elapsedSeconds={elapsedSeconds}
                   warning={timingWarning(activeTest.promptWordCount, elapsedSeconds)}
                   onReadAgain={handleRead}
-                  selectedIds={selectedIds}
-                  onPick={(changes) => {
-                    setPicks((prev) => ({ ...prev, ...changes }))
-                    setError(null)
-                  }}
                   onFinish={handleFinish}
-                  finishError={error}
+                  error={error}
                   finishing={busy}
                   stageRef={stageRef}
                 />
@@ -263,20 +223,6 @@ function secondsSince(time: number): number {
 
 function wpm(test: ReadingTestResponse): number {
   return Math.round(test.wordsPerMinute ?? 0)
-}
-
-/** A test can only be completed with a book to estimate, so say so before it starts too. */
-function BooksNeeded() {
-  const { books, loading, error } = useBooks()
-  if (loading || error || books.some(canEstimate)) return null
-  return (
-    <p className="card">
-      {books.length === 0
-        ? 'You have no saved books yet, and the test needs at least one to estimate.'
-        : 'None of your saved books has a page count to look up, and the test needs at least one that does.'}{' '}
-      Use the search box at the top of the page to find a book and add it.
-    </p>
-  )
 }
 
 function IntroScreen({ onStart, starting }: { onStart: () => void; starting: boolean }) {
@@ -364,108 +310,43 @@ function RunningScreen({
   )
 }
 
-function BookPicker({
+function FinishScreen({
   elapsedSeconds,
   warning,
   onReadAgain,
-  selectedIds,
-  onPick,
   onFinish,
-  finishError,
+  error,
   finishing,
   stageRef,
 }: {
   elapsedSeconds: number
   warning: string | null
   onReadAgain: () => void
-  selectedIds: string[]
-  onPick: (changes: Record<string, boolean>) => void
   onFinish: () => void
-  finishError: string | null
+  error: string | null
   finishing: boolean
   stageRef: Ref<HTMLDivElement>
 }) {
-  const { books, loading, error, reload } = useBooks()
-  const estimable = books.filter(canEstimate)
-  const skipped = books.length - estimable.length
-  // Shown here, as the top of the page is out of view above the passage.
-  const finishAlert = finishError && (
-    <p className="error" role="alert">
-      {finishError}
-    </p>
-  )
-  const pickAll = (selected: boolean) => onPick(Object.fromEntries(estimable.map((b) => [b.id, selected])))
-
   return (
-    <div className="card book-picker reading-stage" ref={stageRef} tabIndex={-1}>
-      <div className="book-picker-time">
-        <p>
-          {warning ? 'You' : 'Nice, you'} read that in <strong>{elapsedSeconds}s</strong>.
+    <div className="card test-finish reading-stage" ref={stageRef} tabIndex={-1}>
+      <p>
+        {warning ? 'You' : 'Nice, you'} read that in <strong>{elapsedSeconds}s</strong>.
+      </p>
+      {warning && <p className="test-finish-warning">{warning}</p>}
+      {/* Shown here, as the top of the page is out of view above the passage. */}
+      {error && (
+        <p className="error" role="alert">
+          {error}
         </p>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onReadAgain} disabled={finishing}>
+      )}
+      <div className="test-finish-actions">
+        <button className="btn" onClick={onFinish} disabled={finishing}>
+          {finishing ? 'Saving…' : 'Save my reading speed'}
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={onReadAgain} disabled={finishing}>
           Read it again
         </button>
       </div>
-
-      {warning && <p className="book-picker-warning">{warning}</p>}
-
-      {loading && <Spinner />}
-
-      {error && (
-        <div className="error reading-retry" role="alert">
-          <span>{error}</span>
-          <button className="btn btn-secondary btn-sm" onClick={() => void reload()}>
-            Try again
-          </button>
-        </div>
-      )}
-
-      {!loading && !error && estimable.length === 0 && (
-        <>
-          {finishAlert}
-          <BooksNeeded />
-          <p className="muted">Stay on this page and your time is kept. The book shows up here once you add it.</p>
-        </>
-      )}
-
-      {estimable.length > 0 && (
-        <>
-          <fieldset>
-            <legend>Which books would you like estimates for?</legend>
-            <div className="book-picker-bar">
-              <span className="muted" role="status">
-                {selectedIds.length} of {estimable.length} selected
-              </span>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => pickAll(true)}>
-                Select all
-              </button>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => pickAll(false)}>
-                Select none
-              </button>
-            </div>
-            <div className="book-picker-list">
-              {estimable.map((book) => {
-                const selected = selectedIds.includes(book.id)
-                return (
-                  <label key={book.id}>
-                    <input type="checkbox" checked={selected} onChange={() => onPick({ [book.id]: !selected })} />
-                    {book.title}
-                  </label>
-                )
-              })}
-            </div>
-          </fieldset>
-          {skipped > 0 && (
-            <p className="muted">
-              {skipped} saved book{skipped === 1 ? ' is' : 's are'} not listed, as there is no page count to look up.
-            </p>
-          )}
-          {finishAlert}
-          <button className="btn" onClick={onFinish} disabled={finishing}>
-            {finishing ? 'Calculating…' : 'Calculate estimates'}
-          </button>
-        </>
-      )}
     </div>
   )
 }
@@ -479,63 +360,81 @@ function ResultsScreen({
   retakeStarted: boolean
   onRetake: () => void
 }) {
-  const planned = test.status === 'SCORED'
   return (
     <div className="page">
-      <dl className="result-figures">
-        <div>
-          <dt>words / minute</dt>
-          <dd>{wpm(test)}</dd>
-        </div>
-        <div>
-          <dt>total reading time</dt>
-          <dd>
-            {!!test.totalEstimatedDurationDays && `${test.totalEstimatedDurationDays}d `}
-            {test.totalEstimatedDurationHours?.toFixed(1)}h
-          </dd>
-        </div>
-        {planned && test.totalEstimatedDaysAtDailyReading != null && (
-          <div>
-            <dt>days at your pace</dt>
-            <dd>{test.totalEstimatedDaysAtDailyReading.toFixed(1)}</dd>
-          </div>
-        )}
-      </dl>
-
-      <table className="result-table">
-        <thead>
-          <tr>
-            <th scope="col">Book</th>
-            <th scope="col">Pages</th>
-            <th scope="col">Hours</th>
-            {planned && <th scope="col">Days</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {test.bookPlans.map((plan) => (
-            <tr key={plan.bookEntryId}>
-              <th scope="row">{plan.title}</th>
-              <td>
-                {plan.isPageCountEstimate && <span className="muted">est. </span>}
-                {plan.pageCount}
-              </td>
-              <td>{plan.estimatedHours?.toFixed(1)}</td>
-              {planned && <td>{plan.estimatedDaysAtDailyReading?.toFixed(1)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <p className="result-speed">
+        <strong>{wpm(test)}</strong> words a minute
+      </p>
 
       <div className="card">
-        <DailyMinutesForm key={test.id} test={test} label="How many minutes can you read per day?" />
+        <DailyMinutesForm label="How many minutes can you read per day?" />
       </div>
+
+      <BookEstimates />
 
       <div className="reading-note">
         <Link to="/reading-test?retake=1" className="btn btn-secondary" onClick={onRetake}>
           {retakeStarted ? 'Finish your retake' : 'Take the test again'}
         </Link>
       </div>
-      <p className="muted">Books you did not pick have no estimate. Retake the test to choose again.</p>
     </div>
+  )
+}
+
+/** What the result means for the books the user is reading or wants to read. */
+function BookEstimates() {
+  const { user } = useAuth()
+  const { books, loading, error, reload } = useBooks()
+
+  if (loading) return <Spinner />
+  if (error) {
+    return (
+      <div className="error reading-retry" role="alert">
+        <span>{error}</span>
+        <button className="btn btn-secondary btn-sm" onClick={() => void reload()}>
+          Try again
+        </button>
+      </div>
+    )
+  }
+
+  const current = [...books.filter((b) => b.shelf === 'reading'), ...books.filter((b) => b.shelf === 'want-to-read')]
+  if (current.length === 0) {
+    return (
+      <p className="muted">
+        Books you are reading or want to read get their estimate here. Use the search box at the top of the page to add
+        one.
+      </p>
+    )
+  }
+
+  const showDays = Boolean(user?.dailyReadingMinutes)
+  return (
+    <table className="result-table">
+      <thead>
+        <tr>
+          <th scope="col">Book</th>
+          <th scope="col">Pages</th>
+          <th scope="col">Hours</th>
+          {showDays && <th scope="col">Days</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {current.map((book) => (
+          <tr key={book.id}>
+            <th scope="row">{book.title}</th>
+            <td>
+              {book.pageCount ?? (
+                <Link to={`/shelves?book=${book.id}`}>
+                  Add<span className="nav-visually-hidden"> the page count of {book.title}</span>
+                </Link>
+              )}
+            </td>
+            <td>{readingHours(book.pageCount, user)?.toFixed(1) ?? '–'}</td>
+            {showDays && <td>{readingDays(book.pageCount, user) ?? '–'}</td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }

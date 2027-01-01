@@ -1,5 +1,6 @@
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { AccountLoadError } from '../components/AccountLoadError'
 import { CalendarFragment, EstimatesFragment, ShelfFragment } from '../components/landing/Fragments'
 import { HeroCase } from '../components/landing/HeroCase'
 import { LandingHeader } from '../components/landing/LandingHeader'
@@ -8,9 +9,10 @@ import './landing.css'
 
 /** The public front page. Signed-in users go straight to their library. */
 export function LandingPage() {
-  const { user, loading } = useAuth()
+  const { user, loading, loadFailed } = useAuth()
 
   if (loading) return null
+  if (loadFailed) return <AccountLoadError />
   if (user) return <Navigate to="/shelves" replace />
 
   return (
@@ -75,7 +77,7 @@ export function LandingPage() {
             <div className="landing-feature">
               <div className="landing-feature-text">
                 <h3>Estimates</h3>
-                <p>Take the full test, choose your books and set your minutes a day. Each book gets its own estimate.</p>
+                <p>Take the full test and set your minutes a day. Every book in your library gets its own estimate.</p>
               </div>
               <EstimatesFragment />
             </div>

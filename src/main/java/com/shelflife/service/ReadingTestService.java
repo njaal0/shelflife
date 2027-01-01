@@ -4,6 +4,8 @@ import com.shelflife.dto.ReadingTestBookPlanResponse;
 import com.shelflife.dto.ReadingTestResponse;
 import com.shelflife.dto.PagedResponse;
 import com.shelflife.dto.BookResponse;
+import com.shelflife.exception.CodedStatusException;
+import com.shelflife.exception.ErrorCodes;
 import com.shelflife.model.ReadingTest;
 import com.shelflife.model.ReadingTestStatus;
 import com.shelflife.repository.ReadingTestRepository;
@@ -16,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -49,7 +52,6 @@ public class ReadingTestService {
 
     private final ReadingTestRepository readingTestRepository;
     private final BookService bookService;
-    private final GoogleBooksService googleBooksService;
     private final UserService userService;
 
     /**
@@ -85,13 +87,17 @@ public class ReadingTestService {
 
     /**
          * Completes calibration and calculates per-book reading estimates.
+         *
+         * <p>The measured speed is also saved on the user. Estimates use the page counts stored
+         * on the books, so no external calls are made.
      *
      * @param userId authenticated user id
      * @param testId user-scoped test id
          * @param sampleReadSeconds elapsed seconds to read the prompt text
-         * @param bookEntryIds selected user-scoped book ids
+         * @param bookEntryIds selected user-scoped book ids; null or empty for none
          * @return reading estimate output
      */
+        @Transactional
         public ReadingTestResponse completeTest(String userId,
                             String testId,
                             Integer sampleReadSeconds,
@@ -100,7 +106,7 @@ public class ReadingTestService {
         ReadingTest test = getTestForUserInternal(testId, userId);
 
         if (test.getStatus() != ReadingTestStatus.IN_PROGRESS) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
+            throw new CodedStatusException(HttpStatus.CONFLICT, ErrorCodes.INVALID_READING_TEST_STATE,
                 "Only in-progress tests can be completed");
         }
 
@@ -109,18 +115,14 @@ public class ReadingTestService {
                 "sampleReadSeconds must be greater than 0");
         }
 
-        if (bookEntryIds == null || bookEntryIds.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "bookEntryIds must contain at least one item");
-        }
-
         if (test.getPromptWordCount() == null || test.getPromptWordCount() <= 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Reading test prompt metadata is missing");
         }
 
+        List<String> selectedBookIds = bookEntryIds == null ? List.of() : bookEntryIds;
         Set<String> uniqueBookIds = new HashSet<>();
-        for (String bookEntryId : bookEntryIds) {
+        for (String bookEntryId : selectedBookIds) {
             if (bookEntryId == null || bookEntryId.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "bookEntryIds must not contain blank values");
@@ -134,7 +136,11 @@ public class ReadingTestService {
         double wordsPerMinute = roundToTwoDecimals(
             (test.getPromptWordCount() * 60.0) / sampleReadSeconds
         );
-        List<ReadingTest.BookPlanSnapshot> bookPlans = buildBookPlans(userId, bookEntryIds, wordsPerMinute, null);
+        if (wordsPerMinute <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "sampleReadSeconds is too large to measure a reading speed");
+        }
+        List<ReadingTest.BookPlanSnapshot> bookPlans = buildBookPlans(userId, selectedBookIds, wordsPerMinute, null);
         double totalEstimatedHours = roundToTwoDecimals(bookPlans.stream()
             .mapToDouble(plan -> plan.getEstimatedHours() == null ? 0.0 : plan.getEstimatedHours())
             .sum());
@@ -143,8 +149,9 @@ public class ReadingTestService {
         LocalDateTime now = LocalDateTime.now();
         test.setSampleReadSeconds(sampleReadSeconds);
         test.setWordsPerMinute(wordsPerMinute);
-        test.setSelectedBookEntryIds(bookEntryIds);
-        test.setBookPlans(bookPlans);
+        // Hibernate modifies the collections of a managed entity in place, so they must be mutable.
+        test.setSelectedBookEntryIds(new ArrayList<>(selectedBookIds));
+        test.setBookPlans(new ArrayList<>(bookPlans));
         test.setTotalEstimatedHours(totalEstimatedHours);
         test.setTotalEstimatedDays(totalEstimatedDays);
         test.setDailyReadingMinutes(null);
@@ -152,6 +159,7 @@ public class ReadingTestService {
         test.setStatus(ReadingTestStatus.SUBMITTED);
         test.setSubmittedAt(now);
         test.setUpdatedAt(now);
+        userService.saveWordsPerMinute(userId, wordsPerMinute);
 
         return toResponse(readingTestRepository.save(test));
     }
@@ -159,17 +167,20 @@ public class ReadingTestService {
         /**
          * Applies a daily reading commitment and calculates completion days.
          *
+         * <p>The commitment is also saved on the user.
+         *
          * @param userId authenticated user id
          * @param testId user-scoped reading test id
          * @param dailyReadingMinutes daily reading commitment in minutes
          * @return updated reading estimate output
          */
+        @Transactional
         public ReadingTestResponse applyDailyPlan(String userId, String testId, Integer dailyReadingMinutes) {
         userService.assertUserExists(userId);
         ReadingTest test = getTestForUserInternal(testId, userId);
 
         if (test.getStatus() != ReadingTestStatus.SUBMITTED && test.getStatus() != ReadingTestStatus.SCORED) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
+            throw new CodedStatusException(HttpStatus.CONFLICT, ErrorCodes.INVALID_READING_TEST_STATE,
                 "Reading test must be completed before daily planning");
         }
 
@@ -178,12 +189,8 @@ public class ReadingTestService {
                 "dailyReadingMinutes must be greater than 0");
         }
 
-        if (test.getBookPlans() == null || test.getBookPlans().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Reading test has no calculated book estimates");
-        }
-
-        List<ReadingTest.BookPlanSnapshot> updatedBookPlans = test.getBookPlans().stream()
+        List<ReadingTest.BookPlanSnapshot> bookPlans = test.getBookPlans() == null ? List.of() : test.getBookPlans();
+        List<ReadingTest.BookPlanSnapshot> updatedBookPlans = bookPlans.stream()
             .map(plan -> {
                 double estimatedDaysAtDailyReading = roundToTwoDecimals(
                     (plan.getEstimatedHours() * 60.0) / dailyReadingMinutes
@@ -197,11 +204,12 @@ public class ReadingTestService {
             .mapToDouble(plan -> plan.getEstimatedDaysAtDailyReading() == null ? 0.0 : plan.getEstimatedDaysAtDailyReading())
             .sum());
 
-        test.setBookPlans(updatedBookPlans);
+        test.setBookPlans(new ArrayList<>(updatedBookPlans));
         test.setDailyReadingMinutes(dailyReadingMinutes);
         test.setTotalEstimatedDaysAtDailyReading(totalEstimatedDaysAtDailyReading);
         test.setStatus(ReadingTestStatus.SCORED);
         test.setUpdatedAt(LocalDateTime.now());
+        userService.saveDailyReadingMinutes(userId, dailyReadingMinutes);
 
         return toResponse(readingTestRepository.save(test));
         }
@@ -327,15 +335,10 @@ public class ReadingTestService {
                                    double wordsPerMinute,
                                    Integer dailyReadingMinutes) {
         BookResponse bookEntry = bookService.getBookForUser(bookEntryId, userId);
-        if (bookEntry.getGoogleBookId() == null || bookEntry.getGoogleBookId().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Selected book has no Google volume id for page-count lookup");
-        }
-
-        Integer pageCount = googleBooksService.getPageCount(bookEntry.getGoogleBookId());
+        Integer pageCount = bookEntry.getPageCount();
         boolean isPageCountEstimate = false;
 
-        // Apply fallback estimate if page count unavailable (API returned null or missing)
+        // Apply fallback estimate if the book has no stored page count
         if (pageCount == null || pageCount <= 0) {
             pageCount = FALLBACK_PAGE_COUNT;
             isPageCountEstimate = true;

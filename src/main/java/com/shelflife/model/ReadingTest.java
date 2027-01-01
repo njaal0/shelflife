@@ -77,7 +77,7 @@ public class ReadingTest {
         private Double estimatedDays;
         private Double estimatedDaysAtDailyReading;
         /**
-         * Indicates whether the page count is a fallback estimate (true) or from Google Books API (false).
+         * Indicates whether the page count is a fallback estimate (true) or the one stored on the book (false).
          * When true, the frontend should show "estimated based on typical book length" in UI.
          */
         @Builder.Default

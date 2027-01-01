@@ -18,10 +18,13 @@ public class ErrorCodes {
     // Auth errors
     public static final String INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
     public static final String INVALID_REFRESH_TOKEN = "INVALID_REFRESH_TOKEN";
+    public static final String INVALID_RESET_TOKEN = "INVALID_RESET_TOKEN";
+    public static final String INVALID_CURRENT_PASSWORD = "INVALID_CURRENT_PASSWORD";
 
     // Conflict errors
     public static final String DUPLICATE_EMAIL = "DUPLICATE_EMAIL";
     public static final String BOOK_ALREADY_ON_SHELF = "BOOK_ALREADY_ON_SHELF";
+    public static final String IMPORT_IN_PROGRESS = "IMPORT_IN_PROGRESS";
     public static final String ACTIVE_READING_TEST_EXISTS = "ACTIVE_READING_TEST_EXISTS";
 
     // Invalid state errors
@@ -36,6 +39,7 @@ public class ErrorCodes {
 
     // Upstream/service errors
     public static final String GOOGLE_BOOKS_UNAVAILABLE = "GOOGLE_BOOKS_UNAVAILABLE";
+    public static final String PASSWORD_RESET_UNAVAILABLE = "PASSWORD_RESET_UNAVAILABLE";
 
     // Rate limiting
     public static final String RATE_LIMITED = "RATE_LIMITED";

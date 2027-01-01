@@ -1,5 +1,6 @@
 package com.shelflife.service;
 
+import com.shelflife.repository.PasswordResetTokenRepository;
 import com.shelflife.repository.RefreshTokenRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -9,17 +10,26 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 /**
- * Periodically purges refresh tokens that are no longer usable, so the table doesn't grow
- * unbounded as tokens are rotated on every refresh.
+ * Periodically purges refresh and password reset tokens that are no longer usable, so the
+ * tables don't grow unbounded as tokens are rotated on every refresh.
  */
 @Slf4j
 @Service
 public class RefreshTokenCleanupService {
 
     private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordResetTokenRepository resetTokenRepository;
 
-    public RefreshTokenCleanupService(RefreshTokenRepository refreshTokenRepository) {
+    /**
+     * Creates the cleanup job.
+     *
+     * @param refreshTokenRepository refresh tokens to purge
+     * @param resetTokenRepository password reset tokens to purge
+     */
+    public RefreshTokenCleanupService(RefreshTokenRepository refreshTokenRepository,
+                                      PasswordResetTokenRepository resetTokenRepository) {
         this.refreshTokenRepository = refreshTokenRepository;
+        this.resetTokenRepository = resetTokenRepository;
     }
 
     /**
@@ -30,9 +40,12 @@ public class RefreshTokenCleanupService {
     @Scheduled(cron = "0 0 3 * * *")
     @Transactional
     public void purgeExpiredTokens() {
-        int deleted = refreshTokenRepository.deleteByExpiresAtBefore(LocalDateTime.now().minusDays(1));
-        if (deleted > 0) {
-            log.info("Purged {} expired refresh token(s)", deleted);
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(1);
+        int refreshTokens = refreshTokenRepository.deleteByExpiresAtBefore(cutoff);
+        int resetTokens = resetTokenRepository.deleteByExpiresAtBefore(cutoff);
+        if (refreshTokens > 0 || resetTokens > 0) {
+            log.info("Purged {} expired refresh token(s) and {} expired password reset token(s)",
+                    refreshTokens, resetTokens);
         }
     }
 }

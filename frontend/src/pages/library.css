@@ -358,6 +358,64 @@
   gap: 0.75rem;
 }
 
+.panel-dates-form {
+  gap: 0.5rem;
+}
+
+.panel-dates-form h3 {
+  font-size: 1rem;
+}
+
+/* ---------- Reading progress ---------- */
+.panel-progress {
+  gap: 0.5rem;
+}
+
+.panel-page-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.panel-page-form input {
+  width: 4.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-page-form .btn {
+  position: relative;
+  margin-left: auto;
+}
+
+.progress-bar {
+  height: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.progress-bar > div {
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Still in the page for screen readers, but takes no room. */
+.panel-progress-status:empty {
+  margin-top: -0.5rem;
+}
+
 .panel-actions {
   display: flex;
   flex-wrap: wrap;
@@ -367,6 +425,29 @@
 
 .panel-confirm {
   font-size: 0.88rem;
+}
+
+.panel-rating {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+}
+
+/* Lines the text up with the stars above it. */
+.panel-rating .btn {
+  margin-left: -0.75rem;
+}
+
+/* The edit button must not make the line taller than the text. */
+.panel-pages {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.panel-pages .btn {
+  margin-block: -0.3125rem;
 }
 
 /* ---------- Compartments: small shelves share a row, big ones fill their own ---------- */
@@ -518,7 +599,8 @@
   /* 16px stops iOS zooming in when a field is focused. */
   .panel-field select,
   .panel-field input,
-  .panel-field textarea {
+  .panel-field textarea,
+  .panel-page-form input {
     font-size: 1rem;
   }
 

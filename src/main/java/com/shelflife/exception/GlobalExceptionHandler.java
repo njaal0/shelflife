@@ -61,13 +61,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponse> handleResponseStatus(ResponseStatusException ex) {
         String message = ex.getReason() == null ? "Request failed" : ex.getReason();
-        String errorCode = mapToErrorCode(message, ex.getStatusCode());
+        String errorCode = ex instanceof CodedStatusException coded
+                ? coded.getCode()
+                : mapToErrorCode(message, ex.getStatusCode());
         ErrorResponse response = base(errorCode, message);
         return ResponseEntity.status(ex.getStatusCode()).body(response);
     }
 
     /**
      * Maps ResponseStatusException messages to domain-specific error codes for deterministic frontend handling.
+     *
+     * Only used for exceptions without an explicit code; prefer {@link CodedStatusException} for new errors.
      *
      * IMPORTANT: This method relies on message content patterns. When adding new error throws or modifying
      * error messages, ensure the patterns here are updated correspondingly:
@@ -77,9 +81,7 @@ public class GlobalExceptionHandler {
      * - 404 "Book..." → BOOK_NOT_FOUND
      * - 404 "Reading test..." → READING_TEST_NOT_FOUND
      * - 404 (default) → USER_NOT_FOUND
-     * - 409 "already on shelf" → BOOK_ALREADY_ON_SHELF
      * - 409 "active" → ACTIVE_READING_TEST_EXISTS
-     * - 409 "test state" → INVALID_READING_TEST_STATE
      * - 400 "shelf" → INVALID_SHELF
      * - 400 "rating" → INVALID_RATING
      * - 400 "isbn" → INVALID_ISBN
@@ -114,14 +116,8 @@ public class GlobalExceptionHandler {
 
         // Conflict errors
         if (statusCode.value() == 409) {
-            if (message.contains("already on shelf")) {
-                return ErrorCodes.BOOK_ALREADY_ON_SHELF;
-            }
             if (message.contains("active")) {
                 return ErrorCodes.ACTIVE_READING_TEST_EXISTS;
-            }
-            if (message.contains("test state")) {
-                return ErrorCodes.INVALID_READING_TEST_STATE;
             }
             return "CONFLICT";
         }

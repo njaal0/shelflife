@@ -2,6 +2,7 @@ package com.shelflife.controller;
 
 import com.shelflife.dto.BookRatingSummaryResponse;
 import com.shelflife.dto.BookSearchResult;
+import com.shelflife.exception.CodedStatusException;
 import com.shelflife.service.BookService;
 import com.shelflife.service.GoogleBooksService;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -34,11 +36,22 @@ class SearchControllerTest {
 
     @Test
     void searchBooks_shouldRejectWhenNoSearchParametersProvided() {
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> searchController.searchBooks(null, null, null, null, null));
+        assertRejectedWithoutSearching(null);
+    }
+
+    @Test
+    void searchBooks_shouldRejectYearAlone() {
+        assertRejectedWithoutSearching("2008");
+    }
+
+    private void assertRejectedWithoutSearching(String year) {
+        CodedStatusException ex = assertThrows(CodedStatusException.class,
+                () -> searchController.searchBooks(null, " ", null, year, null));
 
         assertEquals(400, ex.getStatusCode().value());
-        assertEquals("At least one search parameter is required: title, author, publisher, year, isbn", ex.getReason());
+        assertEquals("VALIDATION_ERROR", ex.getCode());
+        assertEquals("Search by title, author, publisher, or ISBN. A year can only narrow the results.", ex.getReason());
+        verifyNoInteractions(googleBooksService);
     }
 
     @Test

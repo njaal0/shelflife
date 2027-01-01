@@ -1,0 +1,24 @@
+spring:
+  config:
+    activate:
+      on-profile: local
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/shelflife}
+    username: ${DATABASE_USERNAME:shelflife}
+    password: ${DATABASE_PASSWORD:shelflife}
+
+jwt:
+  # Dev-only default so local setup needs no configuration. Never use this value anywhere else.
+  secret: ${JWT_SECRET:local-dev-insecure-secret-do-not-use-in-production}
+
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  frontend-url: ${APP_FRONTEND_URL:http://localhost:3000}
+
+logging:
+  level:
+    root: INFO
+    com.shelflife: DEBUG
+
+

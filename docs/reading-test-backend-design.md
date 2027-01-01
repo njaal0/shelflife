@@ -7,7 +7,7 @@ It also records current constraints and follow-up considerations for future iter
 ## Implemented Scope
 - Controller, service, repository, and model layers for user-scoped reading tests.
 - Timed reading-speed calibration flow.
-- Per-book duration estimation using Google Books page count metadata.
+- Per-book duration estimation using the page count stored on each book.
 - Daily reading plan estimation.
 - Ownership and authentication enforcement using existing auth model.
 - Startup index initialization for active-test uniqueness safety.
@@ -42,7 +42,9 @@ Responsibilities:
 - Compute words-per-minute from prompt word count and `sampleReadSeconds`.
 - Build per-book duration estimates from page count metadata.
 - Compute aggregate days/hours estimates and daily-plan projections.
-- Map upstream page-count lookup failures to controlled API responses.
+- Save the measured speed (on completion) and daily minutes (on daily plan) on the user, in the
+  same transaction as the test, so clients can estimate any book.
+- Apply a 300-page fallback, flagged with `isPageCountEstimate`, to books without a page count.
 
 ### Repository Layer
 Class: `ReadingTestRepository`
@@ -82,6 +84,13 @@ Stored fields:
 - `estimatedHours`
 - `estimatedDays`
 - `estimatedDaysAtDailyReading`
+- `isPageCountEstimate`
+
+Related fields outside the test:
+- `BookEntry.pageCount`: set on create, on update, or by `POST /api/books/{id}/page-count/lookup`
+- `User.wordsPerMinute` and `User.dailyReadingMinutes`
+
+`V4__reading_estimates.sql` added these columns and backfilled them from existing tests.
 
 ## Data Ownership and Relationships
 - Reading tests are user-scoped documents.
@@ -110,14 +119,14 @@ Stored fields:
 - Auth required: yes
 - Request body:
   - `sampleReadSeconds` (positive integer)
-  - `bookEntryIds` (non-empty, non-blank list)
+  - `bookEntryIds` (optional list of unique, non-blank ids; null or empty gives no book plans)
 - Response: `200 OK` with per-book and aggregate estimates
 - Error cases:
-  - `400` invalid payload or missing page count metadata
+  - `400` invalid payload
   - `401` unauthorized
   - `404` user/test/book not found for owner
   - `409` invalid test state
-  - `502` upstream Google Books lookup failure
+- Makes no Google Books calls
 
 ### Apply Daily Plan
 - `POST /api/reading-tests/{testId}/daily-plan`
@@ -149,11 +158,11 @@ Stored fields:
   - `404` user not found
 
 ## Validation Rules
-- `sampleReadSeconds` must be greater than `0`.
-- `bookEntryIds` must be non-empty and contain unique non-blank values.
+- `sampleReadSeconds` must be greater than `0`, and small enough that the speed does not round to `0`.
+- `bookEntryIds` is optional; any values must be unique and non-blank.
 - `dailyReadingMinutes` must be greater than `0`.
 - Complete is allowed only from `IN_PROGRESS`.
-- Daily plan is allowed only from `SUBMITTED` or `SCORED`.
+- Daily plan is allowed only from `SUBMITTED` or `SCORED`, with or without book plans.
 
 ## Indexing and Rollout Strategy
 Collection indexes:
@@ -168,15 +177,15 @@ This prevents race conditions for active-test creation and supports safe rollout
 
 ## Error Contract
 - Uses `GlobalExceptionHandler` and existing `ErrorResponse` format.
-- Uses `ResponseStatusException` for request, validation, and state violations.
-- Returns controlled message for upstream Google Books lookup failure.
+- Uses `ResponseStatusException` for request and validation errors, and `CodedStatusException` for
+  state violations (`INVALID_READING_TEST_STATE`).
 
 ## Testing Coverage
 - Service tests for state transitions, estimation, and error mapping.
 - Controller tests for request validation and endpoint wiring.
+- Integration tests against Postgres for completion, daily plan, and rollback (`PersistenceIntegrationTest`).
 - Security integration tests for unauthorized access and user-scoped access boundaries.
 - Index initializer tests for dedupe and index enforcement behavior.
 
 ## Follow-Up Considerations
 - Add explicit OpenAPI/Swagger documentation for request/response examples.
-- Consider adding endpoint-level contract tests for full serialized error payloads on `502` paths.
