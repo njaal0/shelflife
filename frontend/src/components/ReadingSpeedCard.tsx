@@ -1,17 +1,30 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError } from '../api/client'
-import type { ReadingTestResponse } from '../api/types'
+import type { BookResponse } from '../api/types'
+import { useAuth } from '../auth/AuthContext'
 import { useBooks } from '../books/BooksContext'
-import { dailyPlanDaysForBook, parseDailyMinutes } from '../lib/readingEstimate'
+import { daysLeft, describeDays, parseDailyMinutes, readingDays, type ReadingPace } from '../lib/readingEstimate'
 import { useReadingTest } from '../reading/ReadingTestContext'
 import './reading-speed.css'
 
 /** The reading test's place in the Library: an invitation before it, a slim summary after it. */
 export function ReadingSpeedCard() {
-  const { latestTest, activeTest, loading, error, reload } = useReadingTest()
+  const { user } = useAuth()
+  const { activeTest, loading, error, reload } = useReadingTest()
   const { books } = useBooks()
   const [retrying, setRetrying] = useState(false)
+  const speed = user?.wordsPerMinute
+  const minutes = user?.dailyReadingMinutes
+
+  // The form goes away once the minutes are saved. Keep the focus here, next to the result.
+  const sectionRef = useRef<HTMLElement>(null)
+  const hadFocus = useRef(false)
+  useEffect(() => {
+    if (hadFocus.current && document.activeElement === document.body) {
+      sectionRef.current?.focus({ preventScroll: true })
+    }
+  }, [minutes])
 
   async function handleRetry() {
     setRetrying(true)
@@ -22,7 +35,7 @@ export function ReadingSpeedCard() {
   // Holds the space, so the bookcase doesn't jump when the result arrives.
   if (loading) return <div className="speed-card" aria-hidden="true" />
 
-  if (!latestTest && !activeTest && error) {
+  if (!speed && !activeTest && error) {
     return (
       <section className="speed-card" aria-label="Reading speed">
         <p className="speed-card-facts muted" role="alert">
@@ -35,7 +48,7 @@ export function ReadingSpeedCard() {
     )
   }
 
-  if (!latestTest) {
+  if (!speed) {
     return (
       <section className="speed-card speed-card-invite" aria-labelledby="speed-card-title">
         <div className="speed-card-text">
@@ -43,7 +56,7 @@ export function ReadingSpeedCard() {
           <p>
             {activeTest
               ? 'You left before the end. Read the passage again from the top, it takes about a minute.'
-              : 'Take the one-minute reading test and get a time estimate for every book you pick.'}
+              : 'Take the one-minute reading test and get a time estimate for every book in your library.'}
           </p>
         </div>
         <Link to="/reading-test" className="btn btn-lg">
@@ -53,31 +66,38 @@ export function ReadingSpeedCard() {
     )
   }
 
-  const planned = latestTest.status === 'SCORED' && latestTest.dailyReadingMinutes != null
-  const current = books.find((b) => b.shelf === 'reading' && dailyPlanDaysForBook(latestTest, b.id) != null)
-  const currentDays = current ? dailyPlanDaysForBook(latestTest, current.id) : null
+  const current = books.find((b) => b.shelf === 'reading' && readingDays(b.pageCount, user) !== null)
 
   return (
-    <section className={`speed-card${planned ? ' speed-card-planned' : ''}`} aria-label="Reading speed">
+    <section
+      className={`speed-card${minutes ? ' speed-card-planned' : ''}`}
+      aria-label="Reading speed"
+      ref={sectionRef}
+      tabIndex={-1}
+      onFocus={() => {
+        hadFocus.current = true
+      }}
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) hadFocus.current = false
+      }}
+    >
       <p className="speed-card-speed">
-        <strong>{Math.round(latestTest.wordsPerMinute ?? 0)}</strong> wpm
+        <strong>{Math.round(speed)}</strong> wpm
       </p>
-      {planned ? (
+      {minutes ? (
         <p className="speed-card-facts">
           <Link to="/reading-test" className="speed-link">
-            {latestTest.dailyReadingMinutes} min a day
+            {minutes} min a day
           </Link>
           {current && (
             <span className="speed-card-book">
               <span className="speed-card-book-title">{current.title}</span>
-              <span className="speed-card-book-days">
-                about {currentDays} day{currentDays === 1 ? '' : 's'}
-              </span>
+              <span className="speed-card-book-days">{describeTimeLeft(current, user)}</span>
             </span>
           )}
         </p>
       ) : (
-        <DailyMinutesForm key={latestTest.id} test={latestTest} label="Minutes you read a day" />
+        <DailyMinutesForm label="Minutes you read a day" />
       )}
       <Link to="/reading-test?retake=1" className="btn btn-secondary btn-sm speed-card-retake">
         {activeTest ? 'Finish retake' : 'Retake'}
@@ -86,18 +106,28 @@ export function ReadingSpeedCard() {
   )
 }
 
-/** Turns a completed test into a daily plan. Also used on the results page. */
-export function DailyMinutesForm({ test, label }: { test: ReadingTestResponse; label: string }) {
-  const { applyDailyPlan, usualMinutes } = useReadingTest()
+/** From the current page on, or for the whole book when that page is unknown. */
+function describeTimeLeft(book: BookResponse, pace: ReadingPace | null): string {
+  const left = daysLeft(book, pace)
+  if (left === 0) return 'last page reached'
+  if (left !== null) return `about ${describeDays(left)} left`
+  return `about ${describeDays(readingDays(book.pageCount, pace) ?? 0)}`
+}
+
+/** Saves the minutes per day to the profile. Also used in the book panel and on the results page. */
+export function DailyMinutesForm({ label }: { label: string }) {
+  const { user, updateProfile } = useAuth()
   const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const id = useId()
 
-  const value = draft ?? String(test.dailyReadingMinutes ?? usualMinutes ?? '')
+  const value = draft ?? String(user?.dailyReadingMinutes ?? '')
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    setSaved(false)
     const minutes = parseDailyMinutes(value)
     if (minutes === null) {
       setError('Enter a whole number of minutes, from 1 to 1440.')
@@ -106,8 +136,10 @@ export function DailyMinutesForm({ test, label }: { test: ReadingTestResponse; l
     setError(null)
     setSaving(true)
     try {
-      await applyDailyPlan(test.id, minutes)
-      setDraft(null)
+      await updateProfile({ dailyReadingMinutes: minutes })
+      // Anything typed since the save began is newer, so it stays.
+      setDraft((current) => (current === value ? null : current))
+      setSaved(true)
     } catch (err) {
       setError(err instanceof ApiError && err.message ? err.message : 'Could not save that. Please try again.')
     } finally {
@@ -131,13 +163,20 @@ export function DailyMinutesForm({ test, label }: { test: ReadingTestResponse; l
           value={value}
           onChange={(e) => {
             setDraft(e.target.value)
+            setSaved(false)
             setError(null)
           }}
         />
         <button type="submit" className="btn btn-sm" disabled={saving}>
-          {saving ? 'Saving…' : 'Set daily plan'}
+          {saving ? 'Saving…' : 'Save minutes'}
         </button>
       </span>
+      {/* Seen only where the form stays on screen, as on the results page. */}
+      {saved && draft === null && (
+        <p className="success" role="status">
+          Saved.
+        </p>
+      )}
       {error && (
         <p className="error" id={`${id}-error`} role="alert">
           {error}

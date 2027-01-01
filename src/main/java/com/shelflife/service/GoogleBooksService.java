@@ -1,6 +1,7 @@
 package com.shelflife.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.shelflife.dto.BookCreateRequest;
 import com.shelflife.dto.BookSearchResult;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.client.RestTemplateBuilder;
@@ -15,6 +16,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.StreamSupport;
@@ -26,30 +28,44 @@ import java.util.stream.StreamSupport;
 public class GoogleBooksService {
 
     private static final String GOOGLE_BOOKS_BASE_URL = "https://www.googleapis.com/books/v1/volumes";
+    private static final int MIN_PAGE_COUNT = 1;
+    private static final int MAX_PAGE_COUNT = 50000;
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static final Pattern NON_ISBN_CHARACTERS = Pattern.compile("[^0-9Xx]");
 
     private final RestTemplate restTemplate;
     private final String apiKey;
+    private final BookSearchCache searchCache;
 
+    /**
+     * Creates the service.
+     *
+     * @param restTemplateBuilder builds the HTTP client
+     * @param apiKey Google Books API key; blank for none
+     * @param searchCache remembers search results
+     */
     public GoogleBooksService(RestTemplateBuilder restTemplateBuilder,
-                              @Value("${google.books.api.key:}") String apiKey) {
+                              @Value("${google.books.api.key:}") String apiKey,
+                              BookSearchCache searchCache) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout((int) Duration.ofSeconds(5).toMillis());
         factory.setReadTimeout((int) Duration.ofSeconds(10).toMillis());
         this.restTemplate = restTemplateBuilder.requestFactory(() -> factory).build();
         this.apiKey = apiKey;
+        this.searchCache = searchCache;
     }
 
     /**
      * Searches Google Books by metadata fields or ISBN.
      *
      * <p>When {@code isbn} is provided, the query is executed as ISBN-only mode and year
-     * filtering is skipped.
+     * filtering is skipped. Google is only asked when {@link BookSearchCache} has no answer to the
+     * same query, ignoring case and repeated spaces.
      *
      * @param title optional title filter
      * @param author optional author filter
      * @param publisher optional publisher filter
-     * @param year optional publication year filter
+     * @param year optional publication year to narrow the results to; not enough by itself
      * @param isbn optional normalized ISBN value
      * @return mapped search results
      * @throws ResponseStatusException with 503 when the Google Books API is unreachable
@@ -60,6 +76,18 @@ public class GoogleBooksService {
                                               String year,
                                               String isbn) {
         String query = buildQuery(title, author, publisher, isbn);
+        String cacheKey = WHITESPACE.matcher(query).replaceAll(" ").toLowerCase(Locale.ROOT);
+        // Cached before filtering by year, so that searches for different years share one call.
+        List<BookSearchResult> results = searchCache.get(cacheKey, () -> fetchSearchResults(query));
+
+        if (year != null && !year.isBlank() && (isbn == null || isbn.isBlank())) {
+            results.removeIf(result -> result.getPublishedDate() == null
+                    || !result.getPublishedDate().startsWith(year));
+        }
+        return results;
+    }
+
+    private List<BookSearchResult> fetchSearchResults(String query) {
         String urlTemplate = GOOGLE_BOOKS_BASE_URL + "?q={query}&maxResults=20";
         Optional<String> maybeApiKey = Optional.ofNullable(apiKey).filter(k -> !k.isBlank());
 
@@ -72,25 +100,22 @@ public class GoogleBooksService {
                 response = restTemplate.getForObject(urlTemplate, JsonNode.class, query);
             }
         } catch (RestClientException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Book search is temporarily unavailable. Please try again later.", ex);
+            throw searchUnavailable(ex);
         }
 
-        JsonNode items = response == null ? null : response.get("items");
+        if (response == null) {
+            // Not an answer, so it must not be remembered as "no results".
+            throw searchUnavailable(null);
+        }
+
+        JsonNode items = response.get("items");
         if (items == null || !items.isArray()) {
             return Collections.emptyList();
         }
 
         List<BookSearchResult> results = new ArrayList<>();
-        boolean filterByYear = year != null && !year.isBlank() && (isbn == null || isbn.isBlank());
         for (JsonNode item : items) {
             JsonNode volumeInfo = item.path("volumeInfo");
-            String publishedDate = volumeInfo.path("publishedDate").asText(null);
-
-            if (filterByYear && (publishedDate == null || !publishedDate.startsWith(year))) {
-                continue;
-            }
-
             results.add(BookSearchResult.builder()
                     .googleBookId(item.path("id").asText(null))
                     .isbn(extractIsbn(volumeInfo.path("industryIdentifiers")))
@@ -98,7 +123,8 @@ public class GoogleBooksService {
                     .authors(extractAuthors(volumeInfo.path("authors")))
                     .coverImageUrl(volumeInfo.path("imageLinks").path("thumbnail").asText(null))
                     .publisher(volumeInfo.path("publisher").asText(null))
-                    .publishedDate(publishedDate)
+                    .publishedDate(volumeInfo.path("publishedDate").asText(null))
+                    .pageCount(extractPageCount(volumeInfo))
                     .build());
         }
 
@@ -111,7 +137,8 @@ public class GoogleBooksService {
      * <p>This method implements resilience to Google Books API unavailability:
      * <ul>
      *   <li>Returns null if googleBookId is blank or null (cannot proceed)</li>
-     *   <li>Returns null if the API returns no pageCount field (book metadata unavailable)</li>
+     *   <li>Returns null if the API returns no pageCount, or one outside 1-50000 (the range the
+     *       book endpoints accept)</li>
      *   <li>Returns null if the API is unreachable (timeout, 502/503, network error)
      *       without throwing, allowing caller to apply fallback estimates</li>
      * </ul>
@@ -140,13 +167,22 @@ public class GoogleBooksService {
             return null;
         }
 
-        JsonNode pageCountNode = response == null ? null : response.path("volumeInfo").path("pageCount");
-        if (pageCountNode == null || !pageCountNode.isNumber()) {
+        return response == null ? null : extractPageCount(response.path("volumeInfo"));
+    }
+
+    private ResponseStatusException searchUnavailable(RestClientException cause) {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "Book search is temporarily unavailable. Please try again later.", cause);
+    }
+
+    private Integer extractPageCount(JsonNode volumeInfo) {
+        JsonNode pageCountNode = volumeInfo.path("pageCount");
+        if (!pageCountNode.isNumber() || !pageCountNode.canConvertToInt()) {
             return null;
         }
 
         int pageCount = pageCountNode.asInt();
-        return pageCount > 0 ? pageCount : null;
+        return pageCount >= MIN_PAGE_COUNT && pageCount <= MAX_PAGE_COUNT ? pageCount : null;
     }
 
     private String buildQuery(String title, String author, String publisher, String isbn) {
@@ -206,6 +242,8 @@ public class GoogleBooksService {
         return StreamSupport.stream(authorsNode.spliterator(), false)
                 .map(node -> node.asText(null))
                 .filter(author -> author != null && !author.isBlank())
+                // So that every result can be saved.
+                .limit(BookCreateRequest.MAX_AUTHORS)
                 .toList();
     }
 }

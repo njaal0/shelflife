@@ -9,6 +9,11 @@ export function toDateKey(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
+/** Today for the user, whatever day it is in UTC. */
+export function todayKey(): string {
+  return toDateKey(new Date())
+}
+
 export function parseDateKey(key: string): Date {
   const [y, m, d] = key.split('-').map(Number)
   return new Date(y, m - 1, d)
@@ -18,6 +23,12 @@ export function addDays(date: Date, days: number): Date {
   const copy = new Date(date)
   copy.setDate(copy.getDate() + days)
   return copy
+}
+
+/** Days from one date to another, negative when `toKey` is the earlier one. */
+export function daysBetween(fromKey: string, toKey: string): number {
+  // Rounded, as a day with a clock change is an hour shorter or longer.
+  return Math.round((parseDateKey(toKey).getTime() - parseDateKey(fromKey).getTime()) / 86_400_000)
 }
 
 export function isSameDay(a: Date, b: Date): boolean {

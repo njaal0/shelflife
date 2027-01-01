@@ -15,11 +15,11 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * <p>API documentation is available at {@code /swagger-ui.html} and the raw OpenAPI spec
  * at {@code /v3/api-docs}.
  *
- * <p>All {@code /api/**} endpoints (except {@code GET /api/books/search}) require a Firebase
- * ID token supplied as a Bearer token in the {@code Authorization} header. Obtain a token by
- * signing in via the Firebase client SDK and calling {@code user.getIdToken()}; refresh it
- * automatically using the Firebase SDK's token-refresh mechanism before it expires (1 hour).
- * The backend has no {@code /login} endpoint — authentication is fully delegated to Firebase.
+ * <p>All {@code /api/**} endpoints, except {@code /api/auth/**}, {@code GET /api/books/search} and
+ * {@code GET /api/books/{googleBookId}/ratings}, require an access token supplied as a Bearer token
+ * in the {@code Authorization} header. The backend issues these JWTs itself: obtain one from
+ * {@code POST /api/auth/register} or {@code POST /api/auth/login}, and exchange the refresh token
+ * that comes with it at {@code POST /api/auth/refresh} when it expires (after 1 hour by default).
  */
 @SpringBootApplication
 @EnableScheduling
@@ -28,8 +28,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
                 title = "ShelfLife API",
                 version = "1.0",
                 description = "Personal bookshelf and reading planner API. "
-                        + "Most endpoints require a Firebase ID token as a Bearer token in the Authorization header. "
-                        + "The search endpoint (GET /api/books/search) is public."
+                        + "Most endpoints require an access token as a Bearer token in the Authorization header. "
+                        + "The auth endpoints (/api/auth), book search (GET /api/books/search) and community "
+                        + "ratings (GET /api/books/{googleBookId}/ratings) are public."
         ),
         servers = @Server(url = "/", description = "Default server")
 )
@@ -37,8 +38,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         name = "bearerAuth",
         type = SecuritySchemeType.HTTP,
         scheme = "bearer",
-        bearerFormat = "Firebase ID Token",
-        description = "Provide a Firebase ID Token obtained from the Firebase client SDK."
+        bearerFormat = "JWT",
+        description = "Provide the accessToken returned by POST /api/auth/login or /api/auth/register."
 )
 public class ShelfLifeApplication {
 

@@ -11,18 +11,15 @@ import com.shelflife.model.User;
 import com.shelflife.repository.RefreshTokenRepository;
 import com.shelflife.repository.UserRepository;
 import com.shelflife.security.JwtService;
+import com.shelflife.security.OpaqueTokens;
+import com.shelflife.util.UniqueViolations;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -78,7 +75,16 @@ public class AuthService {
                 .updatedAt(now)
                 .lastLoginAt(now)
                 .build();
-        userRepository.save(user);
+        try {
+            userRepository.save(user);
+            userRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            // A concurrent request can take the address after the check above.
+            if (UniqueViolations.isUniqueViolation(ex)) {
+                throw new DuplicateEmailException();
+            }
+            throw ex;
+        }
 
         return issueTokens(user);
     }
@@ -100,8 +106,10 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
 
-        user.setLastLoginAt(LocalDateTime.now());
-        userRepository.save(user);
+        // Nothing is updated if the password was changed or reset since it was checked.
+        if (userRepository.updateLastLoginAt(user.getId(), user.getPasswordHash(), LocalDateTime.now()) == 0) {
+            throw new InvalidCredentialsException();
+        }
 
         return issueTokens(user);
     }
@@ -114,18 +122,19 @@ public class AuthService {
      */
     @Transactional
     public AuthResponse refresh(String rawRefreshToken) {
-        RefreshToken stored = refreshTokenRepository.findByTokenHash(hash(rawRefreshToken))
+        RefreshToken stored = refreshTokenRepository.findByTokenHash(OpaqueTokens.hash(rawRefreshToken))
                 .orElseThrow(InvalidRefreshTokenException::new);
 
         if (stored.getRevokedAt() != null || stored.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new InvalidRefreshTokenException();
         }
 
-        stored.setRevokedAt(LocalDateTime.now());
-        refreshTokenRepository.save(stored);
-
-        User user = userRepository.findById(stored.getUserId())
+        User user = userRepository.findByIdForUpdate(stored.getUserId())
                 .orElseThrow(InvalidRefreshTokenException::new);
+        // Checked again now that the user is locked: a password change may have revoked it meanwhile.
+        if (refreshTokenRepository.revokeIfActive(stored.getId(), LocalDateTime.now()) == 0) {
+            throw new InvalidRefreshTokenException();
+        }
 
         return issueTokens(user);
     }
@@ -137,21 +146,28 @@ public class AuthService {
      */
     @Transactional
     public void logout(String rawRefreshToken) {
-        refreshTokenRepository.findByTokenHash(hash(rawRefreshToken))
+        refreshTokenRepository.findByTokenHash(OpaqueTokens.hash(rawRefreshToken))
                 .ifPresent(stored -> {
                     stored.setRevokedAt(LocalDateTime.now());
                     refreshTokenRepository.save(stored);
                 });
     }
 
-    private AuthResponse issueTokens(User user) {
+    /**
+     * Issues a token pair without checking credentials, which is up to the caller.
+     *
+     * @param user user to sign in
+     * @return newly issued access/refresh tokens
+     */
+    @Transactional
+    public AuthResponse issueTokens(User user) {
         String accessToken = jwtService.generateAccessToken(user.getId());
-        String rawRefreshToken = generateOpaqueToken();
+        String rawRefreshToken = OpaqueTokens.generate();
 
         RefreshToken refreshToken = RefreshToken.builder()
                 .id(UUID.randomUUID().toString())
                 .userId(user.getId())
-                .tokenHash(hash(rawRefreshToken))
+                .tokenHash(OpaqueTokens.hash(rawRefreshToken))
                 .expiresAt(LocalDateTime.now().plusDays(refreshTokenTtlDays))
                 .createdAt(LocalDateTime.now())
                 .build();
@@ -163,21 +179,6 @@ public class AuthService {
                 .tokenType("Bearer")
                 .expiresInSeconds(jwtService.getAccessTokenTtlSeconds())
                 .build();
-    }
-
-    private String generateOpaqueToken() {
-        byte[] bytes = new byte[32];
-        new SecureRandom().nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-    }
-
-    private String hash(String value) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
-        }
     }
 
     private String normalizeEmail(String value) {

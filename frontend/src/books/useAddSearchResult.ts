@@ -46,6 +46,7 @@ export function useAddSearchResult() {
         title: result.title,
         authors: result.authors ?? undefined,
         coverImageUrl: result.coverImageUrl ?? undefined,
+        pageCount: result.pageCount ?? undefined,
         shelf,
       })
     } catch (err) {

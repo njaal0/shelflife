@@ -9,6 +9,38 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  jackson:
+    deserialization:
+      # Refuses 1.5 for a whole number, rather than quietly storing 1.
+      accept-float-as-int: false
+  mail:
+    # Without a host, password reset is unavailable, except that the local profile logs the link.
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      # "required" as well, so the connection cannot be downgraded to plain text.
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      mail.smtp.starttls.required: ${SMTP_STARTTLS:true}
+      # TLS from the start, usually on port 465. STARTTLS is then not used, whatever it is set to.
+      mail.smtp.ssl.enable: ${SMTP_IMPLICIT_TLS:false}
+      mail.smtp.ssl.checkserveridentity: true
+      # The defaults wait forever.
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+management:
+  health:
+    mail:
+      # Email is optional, so it must not make the whole app look unhealthy if Actuator is added.
+      enabled: false
+
+server:
+  # Spring Boot turns this on by itself on some cloud platforms, which rewrites the client address
+  # and X-Forwarded-For before ClientIpResolver reads them.
+  forward-headers-strategy: none
 
 google:
   books:
@@ -23,7 +55,37 @@ jwt:
 app:
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}
+  # Public address of the frontend, for links in emails.
+  frontend-url: ${APP_FRONTEND_URL:}
+  mail:
+    from: ${APP_MAIL_FROM:}
+  password-reset:
+    token-ttl-minutes: ${APP_PASSWORD_RESET_TOKEN_TTL_MINUTES:30}
+  search-cache:
+    ttl-minutes: ${APP_SEARCH_CACHE_TTL_MINUTES:1440}
+    max-entries: ${APP_SEARCH_CACHE_MAX_ENTRIES:1000}
   rate-limit:
+    # Proxies in front of the app. Must match the deployment, see docs/deployment.md.
+    trusted-proxy-count: ${APP_RATE_LIMIT_TRUSTED_PROXY_COUNT:0}
     auth:
       max-attempts: ${APP_RATE_LIMIT_AUTH_MAX_ATTEMPTS:10}
       window-seconds: ${APP_RATE_LIMIT_AUTH_WINDOW_SECONDS:60}
+    password:
+      max-attempts: ${APP_RATE_LIMIT_PASSWORD_MAX_ATTEMPTS:10}
+      window-seconds: ${APP_RATE_LIMIT_PASSWORD_WINDOW_SECONDS:300}
+    current-password:
+      max-attempts: ${APP_RATE_LIMIT_CURRENT_PASSWORD_MAX_ATTEMPTS:5}
+      window-seconds: ${APP_RATE_LIMIT_CURRENT_PASSWORD_WINDOW_SECONDS:900}
+    search:
+      max-attempts: ${APP_RATE_LIMIT_SEARCH_MAX_ATTEMPTS:60}
+      window-seconds: ${APP_RATE_LIMIT_SEARCH_WINDOW_SECONDS:60}
+    page-count-lookup:
+      max-attempts: ${APP_RATE_LIMIT_PAGE_COUNT_LOOKUP_MAX_ATTEMPTS:60}
+      window-seconds: ${APP_RATE_LIMIT_PAGE_COUNT_LOOKUP_WINDOW_SECONDS:3600}
+    import:
+      max-attempts: ${APP_RATE_LIMIT_IMPORT_MAX_ATTEMPTS:300}
+      window-seconds: ${APP_RATE_LIMIT_IMPORT_WINDOW_SECONDS:3600}
+    reset-email:
+      max-attempts: ${APP_RATE_LIMIT_RESET_EMAIL_MAX_ATTEMPTS:3}
+      # 0 means the lifetime of a reset link. Longer windows are cut to that.
+      window-seconds: ${APP_RATE_LIMIT_RESET_EMAIL_WINDOW_SECONDS:0}

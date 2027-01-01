@@ -50,11 +50,23 @@ public class BookResponse {
     @Schema(description = "User notes about the book.")
     private String notes;
 
+    @Schema(description = "Date the user plans to start reading (ISO-8601).", example = "2024-01-15")
+    private LocalDate plannedStart;
+
+    @Schema(description = "Date the user plans to finish reading (ISO-8601).", example = "2024-03-22")
+    private LocalDate plannedFinish;
+
     @Schema(description = "Date the user started reading (ISO-8601).", example = "2024-01-15")
     private LocalDate startedAt;
 
     @Schema(description = "Date the user finished reading (ISO-8601).", example = "2024-03-22")
     private LocalDate finishedAt;
+
+    @Schema(description = "Number of pages, or null when unknown.", example = "416")
+    private Integer pageCount;
+
+    @Schema(description = "Page the user has reached, or null when not recorded. Can be above pageCount if that was lowered later.", example = "120")
+    private Integer currentPage;
 
     @Schema(description = "Timestamp when the entry was first created.")
     private LocalDateTime createdAt;

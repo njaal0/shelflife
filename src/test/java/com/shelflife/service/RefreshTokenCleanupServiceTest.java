@@ -1,5 +1,6 @@
 package com.shelflife.service;
 
+import com.shelflife.repository.PasswordResetTokenRepository;
 import com.shelflife.repository.RefreshTokenRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +23,9 @@ class RefreshTokenCleanupServiceTest {
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
 
+    @Mock
+    private PasswordResetTokenRepository resetTokenRepository;
+
     @InjectMocks
     private RefreshTokenCleanupService cleanupService;
 
@@ -33,6 +37,7 @@ class RefreshTokenCleanupServiceTest {
 
         ArgumentCaptor<LocalDateTime> cutoffCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(refreshTokenRepository).deleteByExpiresAtBefore(cutoffCaptor.capture());
+        verify(resetTokenRepository).deleteByExpiresAtBefore(cutoffCaptor.getValue());
 
         LocalDateTime expectedCutoff = LocalDateTime.now().minusDays(1);
         Duration drift = Duration.between(cutoffCaptor.getValue(), expectedCutoff).abs();

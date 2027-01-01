@@ -30,4 +30,5 @@ root) — Postgres needs to be running too.
 
 - `npm run dev` — dev server
 - `npm run build` — type-check (`tsc -b`) and production build
+- `npm test` — run the tests once
 - `npm run preview` — serve the production build locally

@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 
 @Data
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 public class BookSearchResult {
@@ -19,4 +19,5 @@ public class BookSearchResult {
     private String coverImageUrl;
     private String publisher;
     private String publishedDate;
+    private Integer pageCount;
 }

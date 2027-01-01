@@ -6,12 +6,14 @@ import com.shelflife.dto.ReadingTestDailyPlanRequest;
 import com.shelflife.dto.ReadingTestResponse;
 import com.shelflife.filter.JwtAuthFilter;
 import com.shelflife.model.ReadingTestStatus;
+import com.shelflife.security.ClientIpResolver;
 import com.shelflife.service.ReadingTestService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.web.servlet.MockMvc;
@@ -29,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(ReadingTestController.class)
 @AutoConfigureMockMvc(addFilters = false)
+@Import(ClientIpResolver.class)
 class ReadingTestControllerTest {
 
     @Autowired
@@ -150,5 +153,20 @@ class ReadingTestControllerTest {
                 .andExpect(jsonPath("$.content[0].id").value("test-1"))
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.totalPages").value(1));
+    }
+
+    @Test
+    void completeTest_shouldAcceptMissingOrEmptyBookEntryIds() throws Exception {
+        when(readingTestService.completeTest(eq("uid-1"), eq("test-1"), eq(75), any()))
+                .thenReturn(ReadingTestResponse.builder().id("test-1").status(ReadingTestStatus.SUBMITTED).build());
+
+        for (String body : List.of("{\"sampleReadSeconds\":75}", "{\"sampleReadSeconds\":75,\"bookEntryIds\":[]}")) {
+            mockMvc.perform(post("/api/reading-tests/test-1/complete")
+                            .principal(new UsernamePasswordAuthenticationToken("uid-1", null))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("SUBMITTED"));
+        }
     }
 }

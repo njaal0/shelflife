@@ -5,22 +5,8 @@ export function startTest(): Promise<ReadingTestResponse> {
   return apiFetch('/api/reading-tests/start', { method: 'POST' })
 }
 
-export function completeTest(
-  testId: string,
-  sampleReadSeconds: number,
-  bookEntryIds: string[],
-): Promise<ReadingTestResponse> {
-  return apiFetch(`/api/reading-tests/${testId}/complete`, {
-    method: 'POST',
-    body: { sampleReadSeconds, bookEntryIds },
-  })
-}
-
-export function applyDailyPlan(testId: string, dailyReadingMinutes: number): Promise<ReadingTestResponse> {
-  return apiFetch(`/api/reading-tests/${testId}/daily-plan`, {
-    method: 'POST',
-    body: { dailyReadingMinutes },
-  })
+export function completeTest(testId: string, sampleReadSeconds: number): Promise<ReadingTestResponse> {
+  return apiFetch(`/api/reading-tests/${testId}/complete`, { method: 'POST', body: { sampleReadSeconds } })
 }
 
 export function getTest(testId: string): Promise<ReadingTestResponse> {

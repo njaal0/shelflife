@@ -1,7 +1,7 @@
 package com.shelflife.dto;
 
+import com.shelflife.util.StorableText;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
@@ -24,6 +24,9 @@ public class ReadingTestCompletionRequest {
     @Positive(message = "sampleReadSeconds must be greater than 0")
     private Integer sampleReadSeconds;
 
-    @NotEmpty(message = "bookEntryIds must contain at least one item")
-    private List<@NotBlank(message = "bookEntryIds must not contain blank values") String> bookEntryIds;
+    /**
+     * Books to estimate. Optional: null or empty completes the calibration without book plans.
+     */
+    private List<@NotBlank(message = "bookEntryIds must not contain blank values")
+            @StorableText(message = "bookEntryIds must not contain NUL characters") String> bookEntryIds;
 }

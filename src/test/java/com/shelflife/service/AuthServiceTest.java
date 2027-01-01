@@ -16,9 +16,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -26,6 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -95,7 +100,7 @@ class AuthServiceTest {
                 .build();
 
         when(userRepository.findByEmailNormalized("u1@example.com")).thenReturn(Optional.of(user));
-        when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(userRepository.updateLastLoginAt(eq("user-1"), eq(user.getPasswordHash()), any())).thenReturn(1);
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         LoginRequest request = LoginRequest.builder()
@@ -106,6 +111,41 @@ class AuthServiceTest {
         AuthResponse response = authService().login(request);
 
         assertEquals("user-1", jwtService.parseSubject(response.getAccessToken()));
+        verify(userRepository).updateLastLoginAt(eq("user-1"), eq(user.getPasswordHash()), any());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void login_shouldFailWhenThePasswordChangedAfterItWasChecked() {
+        User user = User.builder()
+                .id("user-1")
+                .passwordHash(passwordEncoder.encode("correct-password"))
+                .build();
+        when(userRepository.findByEmailNormalized("u1@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.updateLastLoginAt(any(), any(), any())).thenReturn(0);
+
+        assertThrows(InvalidCredentialsException.class, () -> authService().login(
+                LoginRequest.builder().email("u1@example.com").password("correct-password").build()));
+
+        verify(refreshTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void register_shouldReportUniqueViolationAsDuplicateEmail() {
+        doThrow(new DataIntegrityViolationException("duplicate key", new SQLException("duplicate key", "23505")))
+                .when(userRepository).flush();
+
+        assertThrows(DuplicateEmailException.class, () -> authService().register(
+                RegisterRequest.builder().email("new@example.com").password("correct-password").build()));
+    }
+
+    @Test
+    void register_shouldNotReportOtherViolationsAsDuplicateEmail() {
+        doThrow(new DataIntegrityViolationException("too long", new SQLException("value too long", "22001")))
+                .when(userRepository).flush();
+
+        assertThrows(DataIntegrityViolationException.class, () -> authService().register(
+                RegisterRequest.builder().email("new@example.com").password("correct-password").build()));
     }
 
     @Test
@@ -149,17 +189,27 @@ class AuthServiceTest {
 
         when(refreshTokenRepository.findByTokenHash(sha256Hex("raw-refresh-token")))
                 .thenReturn(Optional.of(stored));
-        when(userRepository.findById("user-1")).thenReturn(Optional.of(User.builder().id("user-1").build()));
+        when(userRepository.findByIdForUpdate("user-1")).thenReturn(Optional.of(User.builder().id("user-1").build()));
+        when(refreshTokenRepository.revokeIfActive(eq("rt-1"), any())).thenReturn(1);
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         AuthResponse response = authService().refresh("raw-refresh-token");
 
         assertEquals("user-1", jwtService.parseSubject(response.getAccessToken()));
-        ArgumentCaptor<RefreshToken> captor = ArgumentCaptor.forClass(RefreshToken.class);
-        verify(refreshTokenRepository, org.mockito.Mockito.atLeastOnce()).save(captor.capture());
-        boolean revokedTheOldOne = captor.getAllValues().stream()
-                .anyMatch(rt -> "rt-1".equals(rt.getId()) && rt.getRevokedAt() != null);
-        org.junit.jupiter.api.Assertions.assertTrue(revokedTheOldOne, "presented refresh token should be revoked");
+        verify(refreshTokenRepository).revokeIfActive(eq("rt-1"), any());
+    }
+
+    @Test
+    void refresh_shouldRejectTokenRevokedSinceItWasRead() {
+        RefreshToken stored = RefreshToken.builder()
+                .id("rt-1").userId("user-1").expiresAt(LocalDateTime.now().plusDays(1)).build();
+        when(refreshTokenRepository.findByTokenHash(any())).thenReturn(Optional.of(stored));
+        when(userRepository.findByIdForUpdate("user-1")).thenReturn(Optional.of(User.builder().id("user-1").build()));
+        when(refreshTokenRepository.revokeIfActive(eq("rt-1"), any())).thenReturn(0);
+
+        assertThrows(InvalidRefreshTokenException.class, () -> authService().refresh("raw-refresh-token"));
+
+        verify(refreshTokenRepository, never()).save(any());
     }
 
     @Test
